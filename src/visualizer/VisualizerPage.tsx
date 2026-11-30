@@ -44,7 +44,7 @@ import { FloPenGitCommitCopy } from "./FloPenGitCommitCopy";
 import { fetchParams, fetchRecommendation, probeRerun, rerun } from "./flo-api";
 import { fetchActualLoadKw } from "./dist-load";
 import { bidView, defaultPairIndex, paramsView } from "./flo-path-view";
-import { floRerunRequest, penaltyTuning, type PenaltyTuning } from "./flo-rerun-tuning";
+import { floRerunRequest, heatPumpModeTrackingEnabled, penaltyTuning, type PenaltyTuning } from "./flo-rerun-tuning";
 import { fetchSlotClearedPrice } from "./pricing-api";
 import type { VisualizerParams } from "./VisualizerParams";
 
@@ -85,6 +85,7 @@ export default function VisualizerPage() {
         bottom: [],
     });
     const [floTuningDraft, setFloTuningDraft] = useState<FloPenaltyTuningDraft>({});
+    const [floModeTracking, setFloModeTracking] = useState<boolean | null>(true);
     const [rerunAvailable, setRerunAvailable] = useState(false);
     const [isRerunning, setIsRerunning] = useState(false);
     const [floRerunRecommendation, setFloRerunRecommendation] = useState<AnyFloRecommendation | null>(null);
@@ -251,6 +252,7 @@ export default function VisualizerPage() {
         if (!options?.keepHoldEdits) {
             setFloHorizonBarSelections({ top: [], bottom: [] });
             setFloTuningDraft({});
+            setFloModeTracking(true);
             setFloPenMode("off");
         }
     }
@@ -392,6 +394,7 @@ export default function VisualizerPage() {
         params: AnyFloParams,
         draft: FloPenaltyTuningDraft,
         selections: FloHorizonBarSelections,
+        modeTracking: boolean,
     ) {
         const base = penaltyTuning(params);
         const values = floPenaltyTuningFromDraft(draft);
@@ -407,6 +410,7 @@ export default function VisualizerPage() {
                 { ...base, ...values } as PenaltyTuning,
                 floHorizonSelectedSteps(selections.top),
                 floHorizonSelectedSteps(selections.bottom),
+                modeTracking,
             ));
             if (generation !== floQueryGeneration.current) {
                 return;
@@ -440,6 +444,7 @@ export default function VisualizerPage() {
         // user had, not whatever the next hour was solved with.
         const carriedDraft = floTuningDraft;
         const carriedSelections = floHorizonBarSelections;
+        const carriedModeTracking = floModeTracking;
         const generation = ++floQueryGeneration.current;
         setEndDateWindow(endDt);
         setFloHourShift(hourShift);
@@ -452,6 +457,7 @@ export default function VisualizerPage() {
             params: AnyFloParams;
             realPriceMwh: number | null;
             selections: FloHorizonBarSelections;
+            modeTracking: boolean;
         } | null = null;
         try {
             const [recommendation, params, realPriceMwh] = await Promise.all([
@@ -467,23 +473,24 @@ export default function VisualizerPage() {
                 ? null
                 : fitFloHorizonBarSelections(
                     carriedSelections,
-                    recommendation.OptimalPathList[defaultPairIndex(recommendation)].StepDurationMinutes.length,
+                    recommendation.OptimalPathList[defaultPairIndex(recommendation, params)].StepDurationMinutes.length,
                 );
             const canHoldRerun = holdEdits
                 && recommendation !== null
                 && params !== null
                 && carried !== null
+                && carriedModeTracking !== null
                 && penaltyTuning(params) !== null
                 && floPenaltyTuningFromDraft(carriedDraft) !== null;
-            if (canHoldRerun && recommendation && params && carried) {
-                holdRerun = { recommendation, params, realPriceMwh, selections: carried };
+            if (canHoldRerun && recommendation && params && carried && carriedModeTracking !== null) {
+                holdRerun = { recommendation, params, realPriceMwh, selections: carried, modeTracking: carriedModeTracking };
             } else {
                 clearVisualizerContent(holdEdits ? { keepHoldEdits: true } : undefined);
                 if (recommendation === null) {
                     setFloRecommendation(null);
                     setFloNotice(`No FLO was run for the slot starting ${slotStart.toFormat('yyyy-LL-dd HH:mm')} ET`);
                 } else {
-                    const pairIndex = defaultPairIndex(recommendation);
+                    const pairIndex = defaultPairIndex(recommendation, params);
                     const stepCount = recommendation.OptimalPathList[pairIndex].StepDurationMinutes.length;
                     setFloNotice(null);
                     setFloPairIndex(pairIndex);
@@ -495,6 +502,7 @@ export default function VisualizerPage() {
                     } else {
                         setFloHorizonBarSelections(emptyFloHorizonBarSelections(stepCount));
                         setFloTuningDraft(floPenaltyTuningDraft((params && penaltyTuning(params)) ?? {}));
+                        setFloModeTracking(params === null ? true : heatPumpModeTrackingEnabled(params));
                         setFloRerunRecommendation(null);
                     }
                 }
@@ -520,11 +528,12 @@ export default function VisualizerPage() {
                     { ...penaltyTuning(holdRerun.params)!, ...floPenaltyTuningFromDraft(carriedDraft)! } as PenaltyTuning,
                     floHorizonSelectedSteps(holdRerun.selections.top),
                     floHorizonSelectedSteps(holdRerun.selections.bottom),
+                    holdRerun.modeTracking,
                 ));
                 if (generation !== floQueryGeneration.current) {
                     return;
                 }
-                const pairIndex = defaultPairIndex(holdRerun.recommendation);
+                const pairIndex = defaultPairIndex(holdRerun.recommendation, holdRerun.params);
                 clearVisualizerContent({ keepHoldEdits: true });
                 setFloNotice(null);
                 setFloPairIndex(pairIndex);
@@ -538,7 +547,7 @@ export default function VisualizerPage() {
                 if (generation !== floQueryGeneration.current) {
                     return;
                 }
-                const pairIndex = defaultPairIndex(holdRerun.recommendation);
+                const pairIndex = defaultPairIndex(holdRerun.recommendation, holdRerun.params);
                 clearVisualizerContent({ keepHoldEdits: true });
                 setFloNotice(null);
                 setFloPairIndex(pairIndex);
@@ -574,10 +583,10 @@ export default function VisualizerPage() {
     }
 
     async function onFloPenRerunClick() {
-        if (!floParams || isLoading || isFloLoading || isRerunning) {
+        if (!floParams || floModeTracking === null || isLoading || isFloLoading || isRerunning) {
             return;
         }
-        await rerunFlo(floParams, floTuningDraft, floHorizonBarSelections);
+        await rerunFlo(floParams, floTuningDraft, floHorizonBarSelections, floModeTracking);
     }
 
     useEffect(() => {
@@ -605,18 +614,15 @@ export default function VisualizerPage() {
     const shownFloRecommendation = floRerunRecommendation ?? floRecommendation;
     const shownFloPairIndex = floRerunRecommendation === null
         ? floPairIndex
-        : defaultPairIndex(floRerunRecommendation);
+        : defaultPairIndex(floRerunRecommendation, floParams);
     const floBid = shownFloRecommendation && floParams
         ? bidView(shownFloRecommendation, floParams, floRealPriceMwh)
         : null;
-    const floShortestPathIndex = shownFloRecommendation
-        ? defaultPairIndex(shownFloRecommendation)
+    const floPathCop = shownFloRecommendation && floParams
+        ? pathCopList(floParams, shownFloRecommendation, shownFloPairIndex)
         : null;
-    const floPathCop = shownFloRecommendation && floParams && floShortestPathIndex !== null
-        ? pathCopList(floParams, shownFloRecommendation, floShortestPathIndex)
-        : null;
-    const floPathCopAvgLwt = shownFloRecommendation && floParams && floShortestPathIndex !== null
-        ? pathCopAvgLwtFList(floParams, shownFloRecommendation, floShortestPathIndex)
+    const floPathCopAvgLwt = shownFloRecommendation && floParams
+        ? pathCopAvgLwtFList(floParams, shownFloRecommendation, shownFloPairIndex)
         : null;
 
     function onFullscreenToggle() {
@@ -796,6 +802,20 @@ export default function VisualizerPage() {
                                     onDraftChange={setFloTuningDraft}
                                     disabled={isLoading || isFloLoading || isRerunning}
                                 />
+                                <div className="form-check form-switch flo-pen-mode-tracking">
+                                    <input
+                                        id="flo-heat-pump-mode-tracking"
+                                        className="form-check-input"
+                                        type="checkbox"
+                                        role="switch"
+                                        checked={floModeTracking === true}
+                                        disabled={isLoading || isFloLoading || isRerunning || floModeTracking === null}
+                                        onChange={(evt) => setFloModeTracking(evt.currentTarget.checked)}
+                                    />
+                                    <label className="form-check-label" htmlFor="flo-heat-pump-mode-tracking">
+                                        Heat pump mode tracking
+                                    </label>
+                                </div>
                                 <FloPenGitCommitCopy commit={shownFloRecommendation.FloGitCommit} />
                                 <button
                                     className="btn btn-sm btn-outline-secondary flo-pen-rerun-btn"
@@ -807,6 +827,7 @@ export default function VisualizerPage() {
                                         || isFloLoading
                                         || isRerunning
                                         || floPenaltyTuningFromDraft(floTuningDraft) === null
+                                        || floModeTracking === null
                                     }
                                     onClick={() => void onFloPenRerunClick()}
                                 >
@@ -840,8 +861,8 @@ export default function VisualizerPage() {
                             {floRequestView && floPathCop && floPathCopAvgLwt
                                 && floPathCop.length === floRequestView.loadKw.length
                                 && floPathCopAvgLwt.length === floRequestView.loadKw.length
-                                && shownFloRecommendation && floShortestPathIndex !== null
-                                && pathHasHpOn(shownFloRecommendation, floShortestPathIndex) && (
+                                && shownFloRecommendation
+                                && pathHasHpOn(shownFloRecommendation, shownFloPairIndex) && (
                                 <FloPathCopPlot
                                     request={floRequestView}
                                     cop={floPathCop}
