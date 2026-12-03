@@ -74,3 +74,21 @@ export const Uuid4Str = z
     .string()
     .length(36)
     .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, 'Fails Uuid4Str format');
+
+/** Sema: https://schemas.electricity.works/formats/https.url */
+export const HttpsUrl = z.string().regex(/^https:\/\/[^\s]+$/, 'Fails HttpsUrl format');
+
+/** Sema: https://schemas.electricity.works/formats/iso.date */
+export const IsoDate = z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/, 'Fails IsoDate format');
+
+/** Sema: https://schemas.electricity.works/formats/month.day */
+export const MonthDay = z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/, 'Fails MonthDay format');
+
+/** Sema: https://schemas.electricity.works/formats/month.number */
+export const MonthNumber = z.number().int().min(1).max(12);
+
+/** Sema: https://schemas.electricity.works/formats/month.weekday.ordinal */
+export const MonthWeekdayOrdinal = z.number().int().min(1).max(5);
+
+/** Sema: https://schemas.electricity.works/formats/positive.float */
+export const PositiveFloat = z.number().positive();
