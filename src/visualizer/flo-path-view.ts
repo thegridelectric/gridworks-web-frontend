@@ -101,7 +101,7 @@ export function defaultPairIndex(
     return pairIndexAtPrice(pairs, priceUsdMwhList(params)[0], params.PriceMinUsdMwh);
 }
 
-export function pathView(recommendation: AnyFloRecommendation, pairIndex: number): FloPathView {
+export function pathView(recommendation: AnyFloRecommendation, pairIndex: number, zone: string): FloPathView {
     const pair = recommendation.PqPairs[pairIndex];
     const path = recommendation.OptimalPathList[pairIndex];
     const toKw = recommendation.QuantityUnit === "AvgMW" ? 1000 : 1;
@@ -148,11 +148,11 @@ export function pathView(recommendation: AnyFloRecommendation, pairIndex: number
         pairIndex,
         priceUsdMwh: pair.PriceX1000 / 1000,
         quantityKw: (pair.QuantityX1000 * toKw) / 1000,
-        slotStart: formatForDisplay(DateTime.fromSeconds(path.StartUnixS)),
-        stepStart: stepStartS.map((s) => formatForDisplay(DateTime.fromSeconds(s))),
-        horizonEnd: formatForDisplay(DateTime.fromSeconds(t)),
+        slotStart: formatForDisplay(DateTime.fromSeconds(path.StartUnixS), zone),
+        stepStart: stepStartS.map((s) => formatForDisplay(DateTime.fromSeconds(s), zone)),
+        horizonEnd: formatForDisplay(DateTime.fromSeconds(t), zone),
         barWidthMs: path.StepDurationMinutes.map((m) => m * 0.9 * 60_000),
-        penaltyTime: stepStartS.map((s, i) => formatForDisplay(DateTime.fromSeconds(s + path.StepDurationMinutes[i] * 30))),
+        penaltyTime: stepStartS.map((s, i) => formatForDisplay(DateTime.fromSeconds(s + path.StepDurationMinutes[i] * 30), zone)),
         hpKw: path.HpAvgWList.map((w) => w / 1000),
         storeKwh: path.StoreWhList.map((wh) => wh / 1000),
         storeLayers: store ? store.StoreLayers : null,
@@ -194,7 +194,7 @@ export function stepThrough(
     return { x: [...times, end], y: [...values, values[values.length - 1]] };
 }
 
-export function paramsView(params: AnyFloParams): FloParamsView {
+export function paramsView(params: AnyFloParams, zone: string): FloParamsView {
     const stepStartS: number[] = [];
     let t = params.StartUnixS;
     for (const minutes of params.StepDurationMinutes) {
@@ -202,9 +202,9 @@ export function paramsView(params: AnyFloParams): FloParamsView {
         t += minutes * 60;
     }
     return {
-        stepStart: stepStartS.map((s) => formatForDisplay(DateTime.fromSeconds(s))),
+        stepStart: stepStartS.map((s) => formatForDisplay(DateTime.fromSeconds(s), zone)),
         stepStartS,
-        horizonEnd: formatForDisplay(DateTime.fromSeconds(t)),
+        horizonEnd: formatForDisplay(DateTime.fromSeconds(t), zone),
         priceUsdMwh: priceUsdMwhList(params),
         oatF: [...params.OatFList],
         loadKw: params.LoadKwhList.map((kwh, i) => kwh / (params.StepDurationMinutes[i] / 60)),
@@ -213,16 +213,16 @@ export function paramsView(params: AnyFloParams): FloParamsView {
 }
 
 /** The slot start as the plot's title, in the display zone. */
-export function slotTitle(recommendation: AnyFloRecommendation): string {
+export function slotTitle(recommendation: AnyFloRecommendation, zone: string): string {
     return DateTime.fromSeconds(recommendation.OptimalPathList[0].StartUnixS)
-        .setZone("America/New_York")
+        .setZone(zone)
         .toFormat("LLL dd, yyyy HH:mm ZZZZ");
 }
 
 /** The plot's title: the slot start and, where the recommendation states
  *  it, the optimizer's total cost of the path drawn. */
-export function plotTitle(recommendation: AnyFloRecommendation, view: FloPathView): string {
-    const slot = slotTitle(recommendation);
+export function plotTitle(recommendation: AnyFloRecommendation, view: FloPathView, zone: string): string {
+    const slot = slotTitle(recommendation, zone);
     return view.pathCostUsd === null ? slot : `${slot} ($${view.pathCostUsd.toFixed(2)})`;
 }
 

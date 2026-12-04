@@ -6,7 +6,7 @@ import type { AnyFloRecommendation } from "../sema/types/AnyFloRecommendation";
 import type { AnyFloParams } from "../sema/types/AnyFloParams";
 import { DateTime } from "luxon";
 import { FLO_PLOT_MARGINS, floHorizonTimeAxis, getDefaultPlotLayout } from "./plot-configs";
-import { flatDeliveryPrices, onPeakShapes, type TouTariff } from "./tou-tariff";
+import { flatDeliveryPrices, onPeakShapes, type ResidentialTouTariff } from "./tou-tariff";
 import {
     paramsView,
     pathView,
@@ -177,7 +177,7 @@ const FLO_SUMMARY_HEIGHT_NO_PENALTIES = 900;
 
 /** The tariff's on-peak hours as bands on the power panel, the price
  *  panel's pink. */
-function onPeakShapesOnPowerPanel(tariff: TouTariff, stepStartS: number[], stepMinutes: number[]): Partial<Shape>[] {
+function onPeakShapesOnPowerPanel(tariff: ResidentialTouTariff, stepStartS: number[], stepMinutes: number[]): Partial<Shape>[] {
     if (stepStartS.length === 0) return [];
     const start = DateTime.fromSeconds(stepStartS[0]);
     const end = DateTime.fromSeconds(stepStartS[stepStartS.length - 1] + stepMinutes[stepMinutes.length - 1] * 60);
@@ -186,8 +186,8 @@ function onPeakShapesOnPowerPanel(tariff: TouTariff, stepStartS: number[], stepM
 
 /** One pair's path of a FLO recommendation in the three panels bruce's
  *  visualizer draws: heating power and, where the request is known, the
- *  forecast load and the electricity price less the tariff's on-peak
- *  delivery premium, with the tariff's on-peak hours shaded; the store's
+ *  forecast load and the electricity price less each step's delivery
+ *  premium under the tariff, with the tariff's on-peak hours shaded; the store's
  *  layers by temperature with its state of charge; and the optimizer's
  *  penalties. With no tariff the price is drawn as the optimizer saw it
  *  and no hour is shaded. `onXAxisMetrics` hears where the horizon sits
@@ -195,14 +195,16 @@ function onPeakShapesOnPowerPanel(tariff: TouTariff, stepStartS: number[], stepM
 export default function FloPlot(props: {
     recommendation: AnyFloRecommendation;
     params: AnyFloParams | null;
-    tariff: TouTariff | null;
+    tariff: ResidentialTouTariff | null;
+    /** The time axis zone: the house's tariff zone. */
+    zone: string;
     pairIndex: number;
     isDarkMode: boolean;
     onXAxisMetrics?: (metrics: FloSummaryXAxisMetrics | null) => void;
 }) {
-    const { recommendation, params, tariff, pairIndex, isDarkMode, onXAxisMetrics } = props;
-    const view = pathView(recommendation, pairIndex);
-    const request = params === null ? null : paramsView(params);
+    const { recommendation, params, tariff, zone, pairIndex, isDarkMode, onXAxisMetrics } = props;
+    const view = pathView(recommendation, pairIndex, zone);
+    const request = params === null ? null : paramsView(params, zone);
     const priceUsdMwh = request === null
         ? null
         : tariff === null ? request.priceUsdMwh : flatDeliveryPrices(tariff, request.stepStartS, request.priceUsdMwh);
@@ -364,7 +366,7 @@ export default function FloPlot(props: {
         })),
     ];
 
-    const timeAxis = floHorizonTimeAxis(base);
+    const timeAxis = floHorizonTimeAxis(base, zone);
     const height = hasPenalties ? FLO_SUMMARY_HEIGHT : FLO_SUMMARY_HEIGHT_NO_PENALTIES;
     const storeDomain = hasPenalties ? [0.36, 0.64] : [0, 0.48];
     const powerDomain = hasPenalties ? [0.72, 1] : [0.56, 1];
@@ -376,11 +378,11 @@ export default function FloPlot(props: {
         shapes: request === null || params === null || tariff === null
             ? []
             : onPeakShapesOnPowerPanel(tariff, request.stepStartS, params.StepDurationMinutes),
-        title: { ...base.title, text: plotTitle(recommendation, view), x: 0.5, xanchor: "center", font: { ...base.title?.font, size: 12 } },
+        title: { ...base.title, text: plotTitle(recommendation, view, zone), x: 0.5, xanchor: "center", font: { ...base.title?.font, size: 12 } },
         xaxis: { ...timeAxis, anchor: "y" },
         xaxis2: { ...timeAxis, anchor: "y3", matches: "x" },
         xaxis3: {
-            ...floHorizonTimeAxis(base, { showTitle: true }),
+            ...floHorizonTimeAxis(base, zone, { showTitle: true }),
             anchor: "y5",
             matches: "x",
         },

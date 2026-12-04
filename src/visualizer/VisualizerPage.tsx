@@ -22,7 +22,7 @@ import { useVisualizerAutoRefresh } from "./useVisualizerAutoRefresh";
 import { PLOT_CONFIGS } from "./plot-configs";
 import VisualizerPlot from "./VisualizerPlot";
 import FloPlot, { floSummaryXAxisMetricsEqual, type FloSummaryXAxisMetrics } from "./FloPlot";
-import { onPeakStepMask, tariffForHouse, type TouTariff } from "./tou-tariff";
+import { onPeakStepMask, type ResidentialTouTariff, tariffForHouse } from "./tou-tariff";
 import FloBidPlot from "./FloBidPlot";
 import FloParamsForecastPlot from "./FloParamsForecastPlot";
 import FloPathCopPlot from "./FloPathCopPlot";
@@ -77,7 +77,10 @@ export default function VisualizerPage() {
     const [floNotice, setFloNotice] = useState<string | null>(null);
     const [plotError, setPlotError] = useState<string | null>(null);
     const [autoRefresh, setAutoRefresh] = useState(false);
-    const [tariff, setTariff] = useState<TouTariff | null>(null);
+    const [tariff, setTariff] = useState<ResidentialTouTariff | null>(null);
+    // Every plot's time axis is in the tariff's zone; New York until the
+    // tariff arrives, which is the zone the date pickers read in.
+    const displayZone = tariff?.TimezoneStr ?? NEW_YORK_TIME_ZONE;
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [floPenMode, setFloPenMode] = useState<FloPenMode>("off");
     const [floHorizonBarSelections, setFloHorizonBarSelections] = useState<FloHorizonBarSelections>({
@@ -130,8 +133,9 @@ export default function VisualizerPage() {
         setPlotError(null);
     }, [installationGNode]);
 
-    // The house's tariff: its on-peak hours band the FLO plot and its
-    // delivery premium comes off the FLO plot's price.
+    // The house's tariff: its on-peak hours band the FLO plot, its
+    // delivery premium comes off the FLO plot's price and its zone is
+    // every plot's time axis.
     useEffect(() => {
         let stale = false;
         setTariff(null);
@@ -597,7 +601,7 @@ export default function VisualizerPage() {
         let cancelled = false;
         void fetchActualLoadKw({
             installationGNode,
-            stepStartS: paramsView(floParams).stepStartS,
+            stepStartS: paramsView(floParams, displayZone).stepStartS,
             stepDurationMinutes: floParams.StepDurationMinutes,
         }).then((load) => {
             if (!cancelled) setFloActualLoadKw(load);
@@ -605,9 +609,9 @@ export default function VisualizerPage() {
         return () => {
             cancelled = true;
         };
-    }, [installationGNode, floParams]);
+    }, [installationGNode, floParams, displayZone]);
 
-    const floRequestView = floParams === null ? null : paramsView(floParams);
+    const floRequestView = floParams === null ? null : paramsView(floParams, displayZone);
     const floOnPeakSteps = floRequestView === null || tariff === null
         ? []
         : onPeakStepMask(tariff, floRequestView.stepStartS);
@@ -845,6 +849,7 @@ export default function VisualizerPage() {
                                 recommendation={shownFloRecommendation}
                                 params={floParams}
                                 tariff={tariff}
+                                zone={displayZone}
                                 pairIndex={shownFloPairIndex}
                                 isDarkMode={getIsDarkMode()}
                                 onXAxisMetrics={onFloSummaryXAxisMetrics}
@@ -854,6 +859,7 @@ export default function VisualizerPage() {
                                 <FloParamsForecastPlot
                                     request={floRequestView}
                                     isDarkMode={getIsDarkMode()}
+                                    zone={displayZone}
                                     actualKw={floActualLoadKw}
                                     summaryTimeAxis={floSummaryXAxisMetrics}
                                 />
@@ -868,6 +874,7 @@ export default function VisualizerPage() {
                                     cop={floPathCop}
                                     avgLwtF={floPathCopAvgLwt}
                                     isDarkMode={getIsDarkMode()}
+                                    zone={displayZone}
                                     summaryTimeAxis={floSummaryXAxisMetrics}
                                 />
                             )}
@@ -889,6 +896,7 @@ export default function VisualizerPage() {
                                 selectedChannels={plotSelectedChannels} 
                                 readingsBundleData={readingsBundleData} 
                                 isDarkMode={getIsDarkMode()} 
+                                zone={displayZone}
                                 showPoints={showPoints}
                                 onZoomChange={(zoomed) => { isZoomedRef.current = zoomed; }} />
                         ))}
