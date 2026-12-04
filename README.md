@@ -29,6 +29,39 @@ Note that since we are using React in "strict mode", our components will get unm
 This is a feature to help us find bugs, but it sometimes a bit confusing while debugging code or observing network calls.
 You can temporarily turn this off by removing the `<StrictMode>` element in `main.tsx`.
 
+## The image
+
+Each push to `main` that changes the source, the lock or the Dockerfile
+builds one image of the vite dev server for linux/amd64 and linux/arm64
+and pushes it to `ghcr.io/thegridelectric/web-frontend-dev`, tagged
+`<YYYYMMDD>__<short sha>` (the commit's UTC date and its first seven hex)
+and `latest`. Pin the dated tag; the form is
+
+```
+docker pull ghcr.io/thegridelectric/web-frontend-dev:20261130__7777729
+```
+
+The full commit sha is inside the image as the label
+`org.opencontainers.image.revision`. The `-dev` says what it is: the dev
+server, serving the source with hot reload, for a simulated stack. A
+built-bundle image, when there is one, is `web-frontend`.
+
+The image runs vite on 5173, on every interface, and proxies `/api` to
+`localhost:8000` (`vite.config.ts`), so the API has to share the
+container's network. It has no `.env`: a `VITE_` setting is an
+environment variable when the server starts.
+
+```
+docker run -p 5173:5173 ghcr.io/thegridelectric/web-frontend-dev:<tag>
+```
+
+To build it locally, with the same tag grammar and a `__dirty` suffix so
+it cannot be mistaken for a published image:
+
+```
+docker build -t web-frontend-dev:$(TZ=UTC git show -s --format=%cd --date=format-local:%Y%m%d)__$(git rev-parse --short=7 HEAD)__dirty .
+```
+
 ## Building
 
 TODO -- Vite can build the app into a bundle of static files that can be served by a static web server.

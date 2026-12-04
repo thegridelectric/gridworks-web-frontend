@@ -1,0 +1,12 @@
+# The build context is only what the Dockerfile copies. Everything else
+# stays out, the .env file, node_modules and dist above all.
+*
+!package.json
+!package-lock.json
+!index.html
+!favicon.ico
+!tsconfig.json
+!tsconfig.app.json
+!tsconfig.node.json
+!vite.config.ts
+!src/
