@@ -17,12 +17,12 @@
 
 FROM node:22-bookworm-slim
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci && npm cache clean --force
-COPY index.html favicon.ico tsconfig.json tsconfig.app.json tsconfig.node.json vite.config.ts ./
-COPY src/ src/
-RUN chown -R node:node /app
+RUN chown node:node /app
 USER node
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci && npm cache clean --force
+COPY --chown=node:node index.html favicon.ico tsconfig.json tsconfig.app.json tsconfig.node.json vite.config.ts ./
+COPY --chown=node:node src/ src/
 EXPOSE 5173
 ENTRYPOINT ["node_modules/.bin/vite"]
 CMD ["--host", "0.0.0.0", "--port", "5173", "--strictPort"]
