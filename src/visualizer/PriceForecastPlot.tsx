@@ -1,6 +1,6 @@
 import Plot, { type PlotParams } from "react-plotly.js";
 import { fetchLatestPrices, fetchPriceForecast, type PriceSeries, type RealTimeSeries } from "./pricing-api";
-import { flatDeliveryPrices, ON_PEAK_DELIVERY_PREMIUM_USD_MWH, onPeakShapes, tariffForHouse, type TouTariff } from "./tou-tariff";
+import { flatDeliveryPrices, onPeakShapes, type ResidentialTouTariff, tariffForHouse } from "./tou-tariff";
 import React, { useContext, useEffect, useState } from "react";
 import SessionContext, { installationRoleForGNode } from "../_util/SessionContext";
 import { formatForDisplay, formatHourStartSForDisplay, type PlotConfig } from "./plot-configs";
@@ -15,17 +15,19 @@ export interface PriceForecastPlotParams {
     plotConfig: PlotConfig,
     plotParams: Partial<PlotParams>,
     showPoints: boolean,
-    isDarkMode: boolean
+    isDarkMode: boolean,
+    /** The time axis zone: the house's tariff zone. */
+    zone: string,
 }
 
 export default function PriceForecastPlot(props: PriceForecastPlotParams) {
 
-    const { installationGNode, startDate, endDate } = props
+    const { installationGNode, startDate, endDate, zone } = props
     const session = useContext(SessionContext);
     const summary = installationRoleForGNode(session?.installations, installationGNode);
     const [priceData, setPriceData] = useState<PriceSeries | null>(null);
     const [realTime, setRealTime] = useState<RealTimeSeries | null>(null);
-    const [tariff, setTariff] = useState<TouTariff | null>(null);
+    const [tariff, setTariff] = useState<ResidentialTouTariff | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [plotError, setPlotError] = useState<string | null>(null);
 
@@ -73,7 +75,7 @@ export default function PriceForecastPlot(props: PriceForecastPlotParams) {
             .map(({ seriesName, xS, yValues }) => ({
                 seriesName,
                 unit: 'DollarsPerMWh',
-                xValues: xS.map(formatHourStartSForDisplay),
+                xValues: xS.map((s) => formatHourStartSForDisplay(s, zone)),
                 yValues,
                 trace: props.plotConfig.traces?.find(t => t.dataSource === 'prices' && t.dataSeriesName === seriesName)
             }))
@@ -84,8 +86,8 @@ export default function PriceForecastPlot(props: PriceForecastPlotParams) {
             tracesWithData,
             showPoints: props.showPoints,
             isDarkMode: props.isDarkMode,
-            formattedStartDate: formatForDisplay(startDate),
-            formattedEndDate: formatForDisplay(endDate)
+            formattedStartDate: formatForDisplay(startDate, zone),
+            formattedEndDate: formatForDisplay(endDate, zone)
         });
         // A price reads against zero; autorange on a flat hour would zoom into
         // a band a dollar wide.
@@ -95,9 +97,9 @@ export default function PriceForecastPlot(props: PriceForecastPlotParams) {
         }
         content = <Plot data={plotlyData} layout={plotlyLayout} {...props.plotParams} />
         note = tariff === null ? null : <p className="text-muted small mb-3 px-3" style={{ marginTop: "-1.5rem" }}>
-            * On-peak hours (the bands) are drawn less the on-peak delivery premium, the on-peak
-            delivery charge over the off-peak one (${ON_PEAK_DELIVERY_PREMIUM_USD_MWH}/MWh), so every
-            hour reads as if it paid the off-peak delivery charge.
+            * Every hour is drawn less its delivery premium under the tariff, its period's delivery
+            charge over the off-peak one for the season, so every hour reads as if it paid the
+            off-peak delivery charge. The bands are the tariff's on-peak hours.
         </p>;
 
     } else if (isLoading) {
@@ -114,10 +116,10 @@ export default function PriceForecastPlot(props: PriceForecastPlotParams) {
     }
 }
 
-/** A step series with the on-peak delivery premium taken out; the
+/** A step series with each step's delivery premium taken out; the
  *  closing point repeats the last step's value, as the series builders
  *  make it. */
-function flatDelivery(tariff: TouTariff | null, hourStartS: number[], values: number[]): number[] {
+function flatDelivery(tariff: ResidentialTouTariff | null, hourStartS: number[], values: number[]): number[] {
     if (tariff === null || values.length === 0) return values;
     const flat = flatDeliveryPrices(tariff, hourStartS, values);
     flat[flat.length - 1] = flat.length > 1 ? flat[flat.length - 2] : flat[0];

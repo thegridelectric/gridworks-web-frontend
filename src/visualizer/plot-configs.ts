@@ -518,16 +518,18 @@ export function getThemeColor(key: string, isDarkMode: boolean): string {
     return key;
 }
 
-export function formatForDisplay(dt: DateTime): string {
-    return dt.setZone('America/New_York').toFormat("yyyy-LL-dd'T'HH:mm:ss");
+/** An instant as the wall-clock string plotly reads on the time axis, in
+ *  the display zone: the house's tariff zone. */
+export function formatForDisplay(dt: DateTime, zone: string): string {
+    return dt.setZone(zone).toFormat("yyyy-LL-dd'T'HH:mm:ss");
 }
 
-export function formatIsoTimeForDisplay(ts: string): string {
-    return formatForDisplay(DateTime.fromISO(ts))
+export function formatIsoTimeForDisplay(ts: string, zone: string): string {
+    return formatForDisplay(DateTime.fromISO(ts), zone)
 }
 
-export function formatHourStartSForDisplay(hourStartS: number): string {
-    return formatForDisplay(DateTime.fromSeconds(hourStartS))
+export function formatHourStartSForDisplay(hourStartS: number, zone: string): string {
+    return formatForDisplay(DateTime.fromSeconds(hourStartS), zone)
 }
 
 
@@ -539,6 +541,7 @@ export const FLO_PLOT_MARGINS = { t: 64, b: 68, l: 70, r: 78 };
 /** Time axis styling shared by the FLO summary panels and the params forecast plots. */
 export function floHorizonTimeAxis(
     base: Partial<Layout>,
+    zone: string,
     options?: { showTitle?: boolean },
 ): NonNullable<Partial<Layout>["xaxis"]> {
     return {
@@ -548,7 +551,7 @@ export function floHorizonTimeAxis(
         tickformat: "%H:%M",
         tickfont: { size: 10 },
         ...(options?.showTitle
-            ? { title: { text: "Time (America/New_York)", font: { size: 11 }, standoff: 8 } }
+            ? { title: { text: `Time (${zone})`, font: { size: 11 }, standoff: 8 } }
             : {}),
     };
 }

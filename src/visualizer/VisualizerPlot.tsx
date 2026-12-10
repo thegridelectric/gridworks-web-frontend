@@ -20,6 +20,8 @@ interface VisualizerPlotProps {
     endDate: DateTime,
     showPoints: boolean,
     isDarkMode: boolean;
+    /** The time axis zone: the house's tariff zone. */
+    zone: string;
     /** Hears true when the viewer zooms this plot in and false when the
      *  plot is back at its full range. */
     onZoomChange: (zoomed: boolean) => void;

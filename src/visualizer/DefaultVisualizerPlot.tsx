@@ -14,6 +14,8 @@ export interface DefaultPlotParams {
     readingsBundleData: SyncedReadingsBundle;
     showPoints: boolean,
     isDarkMode: boolean;
+    /** The time axis zone: the house's tariff zone. */
+    zone: string;
 }
 
 
@@ -217,8 +219,8 @@ export function generateDefaultPlotInfo(params: PlotInfoParams) {
 
 export default function DefaultVisualizerPlot(props: DefaultPlotParams) {
 
-    const { plotConfig, readingsBundleData } = props;
-    const readingsTimes = readingsBundleData.TimestampList.map(formatIsoTimeForDisplay);
+    const { plotConfig, readingsBundleData, zone } = props;
+    const readingsTimes = readingsBundleData.TimestampList.map((t) => formatIsoTimeForDisplay(t, zone));
 
     const selectedChannels = props.selectedChannels.flatMap(c => c.split(',')).map(c => c.startsWith('^') && c.endsWith('$') ? new RegExp(c) : c);
 
@@ -273,7 +275,7 @@ export default function DefaultVisualizerPlot(props: DefaultPlotParams) {
                 const allStatesLine: TraceWithData = {
                     seriesName: 'All',
                     unit: null,
-                    xValues: allSortedPoints.map(xy => formatForDisplay(xy.date)),
+                    xValues: allSortedPoints.map(xy => formatForDisplay(xy.date, zone)),
                     yValues: allSortedPoints.map(xy => {
                         if (t.stateConfigs && t.stateConfigs[xy.val]) {
                             return t.stateConfigs[xy.val].y;
@@ -284,7 +286,7 @@ export default function DefaultVisualizerPlot(props: DefaultPlotParams) {
                         mode: 'lines',
                     }
                 };
-                allStatesLine.xValues.push(formatIsoTimeForDisplay(readingsBundleData.EndTimestamp));
+                allStatesLine.xValues.push(formatIsoTimeForDisplay(readingsBundleData.EndTimestamp, zone));
                 allStatesLine.yValues.push(allStatesLine.yValues[allStatesLine.yValues.length - 1]);
 
                 const seriesByName: Record<string, TraceWithData> = {}
@@ -313,7 +315,7 @@ export default function DefaultVisualizerPlot(props: DefaultPlotParams) {
                                     }
                                 }
                             }
-                            seriesByName[value].xValues.push(formatIsoTimeForDisplay(time));
+                            seriesByName[value].xValues.push(formatIsoTimeForDisplay(time, zone));
                             seriesByName[value].yValues.push(config.y);
                         }
                     }
@@ -335,8 +337,8 @@ export default function DefaultVisualizerPlot(props: DefaultPlotParams) {
         plotConfig,
         showPoints: props.showPoints,
         isDarkMode: props.isDarkMode,
-        formattedStartDate: formatIsoTimeForDisplay(readingsBundleData.StartTimestamp),
-        formattedEndDate: formatIsoTimeForDisplay(readingsBundleData.EndTimestamp)
+        formattedStartDate: formatIsoTimeForDisplay(readingsBundleData.StartTimestamp, zone),
+        formattedEndDate: formatIsoTimeForDisplay(readingsBundleData.EndTimestamp, zone)
     });
 
     const HeatPumpOnHighlightTemplate: Partial<Shape> = {
@@ -356,8 +358,8 @@ export default function DefaultVisualizerPlot(props: DefaultPlotParams) {
             type: 'rect',
             xref: 'x',
             yref: 'paper',
-            x0: formatIsoTimeForDisplay(start),
-            x1: formatIsoTimeForDisplay(end),
+            x0: formatIsoTimeForDisplay(start, zone),
+            x1: formatIsoTimeForDisplay(end, zone),
             y0: 0,
             y1: 1,
             fillcolor: 'red',
@@ -377,8 +379,8 @@ export default function DefaultVisualizerPlot(props: DefaultPlotParams) {
                     } else if (onStart) {
                         results.push({
                             ...HeatPumpOnHighlightTemplate,
-                            x0: formatIsoTimeForDisplay(onStart),
-                            x1: formatIsoTimeForDisplay(t),
+                            x0: formatIsoTimeForDisplay(onStart, zone),
+                            x1: formatIsoTimeForDisplay(t, zone),
                         });
                         onStart = null;
                     }
@@ -386,8 +388,8 @@ export default function DefaultVisualizerPlot(props: DefaultPlotParams) {
                 if (onStart) {
                     results.push({
                         ...HeatPumpOnHighlightTemplate,
-                        x0: formatIsoTimeForDisplay(onStart),
-                        x1: formatIsoTimeForDisplay(readingsBundleData.EndTimestamp),
+                        x0: formatIsoTimeForDisplay(onStart, zone),
+                        x1: formatIsoTimeForDisplay(readingsBundleData.EndTimestamp, zone),
                     });
                 }
                 return results;

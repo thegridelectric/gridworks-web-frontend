@@ -6,6 +6,7 @@ import orange1Params001 from '../../sema/__tests__/fixtures/orange1-flo.params-0
 import { FloParams001 } from '../../sema/types/old_versions/FloParams001';
 import { defaultPairIndex, paramsView, pathView, penaltyBars, plotTitle, slotTitle, storeBars, storeEndTimes, storeLabelColor, storePlot, temperatureColor, thermoclineLayer } from '../flo-path-view';
 
+const ZONE = 'America/New_York';
 const orange1 = AnyFloRecommendation.parse(orange1Recommendation001);
 const example000 = AnyFloRecommendation.parse(exampleRecommendation000);
 const orange1Store = orange1.Version === '001' ? orange1.StoreStateList![1] : undefined;
@@ -14,7 +15,7 @@ describe('the FLO path view', () => {
     it('opens on the pair the first-step forecast falls in', () => {
         const params = FloParams001.parse(orange1Params001);
         expect(defaultPairIndex(orange1, params)).toBe(0);
-        expect(pathView(orange1, defaultPairIndex(orange1, params)).hpKw[0]).toBe(0);
+        expect(pathView(orange1, defaultPairIndex(orange1, params), ZONE).hpKw[0]).toBe(0);
     });
 
     it('opens on the lower pair when the forecast is below the kink, even if that path costs more', () => {
@@ -32,7 +33,7 @@ describe('the FLO path view', () => {
     });
 
     it('lays the steps out from the slot start on the path step grid', () => {
-        const view = pathView(orange1, 1);
+        const view = pathView(orange1, 1, ZONE);
         expect(view.stepStart).toHaveLength(48);
         expect(view.stepStart[0]).toBe('2026-11-09T14:00:00');
         expect(view.stepStart[1]).toBe('2026-11-09T15:00:00');
@@ -42,7 +43,7 @@ describe('the FLO path view', () => {
     });
 
     it('draws each step as three bands, top to bottom, that together fill the store', () => {
-        const view = pathView(orange1, 1);
+        const view = pathView(orange1, 1, ZONE);
         const store = orange1Store!;
         expect(view.storeLayers).toBe(store.StoreLayers);
         expect(view.bands.map((b) => b.name)).toEqual(['Top', 'Middle', 'Bottom']);
@@ -67,7 +68,7 @@ describe('the FLO path view', () => {
                 UnmetLoadPenaltyUsdList: penalties.RswtPenaltyUsdList.map(() => 1.25),
             })),
         };
-        const view = pathView(AnyFloRecommendation.parse(word), 1);
+        const view = pathView(AnyFloRecommendation.parse(word), 1, ZONE);
         expect(view.penalties.map((p) => p.name)).toEqual([
             'RSWT penalty',
             'Unmet load penalty',
@@ -86,7 +87,7 @@ describe('the FLO path view', () => {
             Version: '002',
             Experimental: { UnmetLoadPenaltyUsdList: penalties.RswtPenaltyUsdList.map(() => 0.75) },
         }));
-        const view = pathView(AnyFloRecommendation.parse({ ...word, PathPenaltiesList: penaltiesList }), 1);
+        const view = pathView(AnyFloRecommendation.parse({ ...word, PathPenaltiesList: penaltiesList }), 1, ZONE);
         expect(view.penalties.map((p) => p.name)).toEqual([
             'RSWT penalty',
             'Unmet load penalty',
@@ -101,12 +102,12 @@ describe('the FLO path view', () => {
         const word = structuredClone(orange1Recommendation001);
         word.Version = '003';
         const penaltiesList = word.PathPenaltiesList.map((penalties) => ({ ...penalties, Version: '002', Experimental: {} }));
-        const view = pathView(AnyFloRecommendation.parse({ ...word, PathPenaltiesList: penaltiesList }), 1);
+        const view = pathView(AnyFloRecommendation.parse({ ...word, PathPenaltiesList: penaltiesList }), 1, ZONE);
         expect(view.penalties.map((p) => p.name)).toEqual(['RSWT penalty', 'Stability penalty', 'Short-cycle penalty']);
     });
 
     it('stacks the three penalty series', () => {
-        const view = pathView(orange1, 1);
+        const view = pathView(orange1, 1, ZONE);
         expect(view.penalties.map((p) => p.name)).toEqual(['RSWT penalty', 'Stability penalty', 'Short-cycle penalty']);
         expect(view.penalties[0].base.every((b) => b === 0)).toBe(true);
         expect(view.penalties[2].base[0]).toBe(view.penalties[0].usd[0] + view.penalties[1].usd[0]);
@@ -114,18 +115,18 @@ describe('the FLO path view', () => {
     });
 
     it('draws a 000 recommendation without layers or penalties', () => {
-        const view = pathView(example000, 0);
+        const view = pathView(example000, 0, ZONE);
         expect(view.bands).toEqual([]);
         expect(view.penalties).toEqual([]);
         expect(view.storeLayers).toBeNull();
         expect(view.storeKwh).toEqual([34.3, 27, 32.6]);
         expect(view.socPct).toBeNull();
         expect(view.terminalCostPct).toBeNull();
-        expect(plotTitle(example000, view)).toBe(slotTitle(example000));
+        expect(plotTitle(example000, view, ZONE)).toBe(slotTitle(example000, ZONE));
     });
 
     it('puts the store between the empty and full energies the store word states', () => {
-        const view = pathView(orange1, 1);
+        const view = pathView(orange1, 1, ZONE);
         const store = orange1Store!;
         expect(view.socPct).toHaveLength(48);
         const path = orange1.OptimalPathList[1];
@@ -137,11 +138,11 @@ describe('the FLO path view', () => {
     });
 
     it('states the terminal cost as a share of an empty store and titles the plot by the slot and the path cost', () => {
-        const view = pathView(orange1, 1);
+        const view = pathView(orange1, 1, ZONE);
         expect(view.terminalCostPct).toBeCloseTo(100);
         expect(view.pathCostUsd).toBeCloseTo(7.981, 3);
-        expect(slotTitle(orange1)).toBe('Nov 09, 2026 14:00 EST');
-        expect(plotTitle(orange1, view)).toBe('Nov 09, 2026 14:00 EST ($7.98)');
+        expect(slotTitle(orange1, ZONE)).toBe('Nov 09, 2026 14:00 EST');
+        expect(plotTitle(orange1, view, ZONE)).toBe('Nov 09, 2026 14:00 EST ($7.98)');
     });
 
     it('colors the coldest temperature blue and the hottest red', () => {
@@ -152,7 +153,7 @@ describe('the FLO path view', () => {
 
     it('puts the initial store on the first hour and the recommendation states at each step end', () => {
         const params = FloParams001.parse(orange1Params001);
-        const view = pathView(orange1, 1);
+        const view = pathView(orange1, 1, ZONE);
         const store = orange1Store!;
         const plotted = storePlot(view, params);
         expect(thermoclineLayer(1, 3, 9)).toBe(3);
@@ -182,7 +183,7 @@ describe('the FLO path view', () => {
     });
 
     it('draws recommendation store states at step ends when the request is unknown', () => {
-        const view = pathView(orange1, 1);
+        const view = pathView(orange1, 1, ZONE);
         const plotted = storePlot(view, null);
         expect(plotted.time).toEqual(storeEndTimes(view));
         expect(plotted.bars[2].temp[0]).toBe(orange1Store!.TopFList[0]);
@@ -190,7 +191,7 @@ describe('the FLO path view', () => {
     });
 
     it('paints the tank the way the visualizer does: bottom to top, green once a layer meets RSWT, no label on a one-layer middle', () => {
-        const view = pathView(orange1, 1);
+        const view = pathView(orange1, 1, ZONE);
         const rswt = FloParams001.parse(orange1Params001).RswtFList;
         const bars = storeBars(view, rswt);
         expect(bars).toHaveLength(3);
@@ -203,7 +204,7 @@ describe('the FLO path view', () => {
     });
 
     it('stacks the terminal cost on the last step and leaves 30% of headroom', () => {
-        const view = pathView(orange1, 1);
+        const view = pathView(orange1, 1, ZONE);
         const drawn = penaltyBars(view, { rswt: true, unmet: false, stability: true, shortCycle: false, terminal: true });
         expect(drawn.series.map((s) => s.name)[0]).toBe("RSWT penalty");
         const terminal = drawn.series[drawn.series.length - 1];
@@ -216,7 +217,7 @@ describe('the FLO path view', () => {
 
 describe('the FLO params view', () => {
     const params = FloParams001.parse(orange1Params001);
-    const view = paramsView(params);
+    const view = paramsView(params, ZONE);
 
     it('lays a 001 request out on its step grid with price as LMP plus distribution and load in kW', () => {
         expect(view.stepStart).toHaveLength(48);
