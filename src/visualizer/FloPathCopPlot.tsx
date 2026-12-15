@@ -18,11 +18,13 @@ export default function FloPathCopPlot(props: {
     cop: number[];
     avgLwtF: number[];
     isDarkMode: boolean;
+    /** The time axis zone: the house's tariff zone. */
+    zone: string;
     summaryTimeAxis?: FloSummaryXAxisMetrics | null;
 }) {
-    const { request, cop, avgLwtF, isDarkMode, summaryTimeAxis } = props;
+    const { request, cop, avgLwtF, isDarkMode, zone, summaryTimeAxis } = props;
     const base = getDefaultPlotLayout(isDarkMode);
-    const timeAxis = floHorizonTimeAxis(base, { showTitle: true });
+    const timeAxis = floHorizonTimeAxis(base, zone, { showTitle: true });
     const timeAxisRangeAndTicks = {
         ...(summaryTimeAxis?.timeRange ? { range: summaryTimeAxis.timeRange } : {}),
         ...(summaryTimeAxis?.timeTickvals?.length

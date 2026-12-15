@@ -7,6 +7,7 @@ import {
   formatTime,
   getDefaultDate,
   getNowInNewYork,
+  NEW_YORK_TIME_ZONE,
   wallDateTimeToUtc,
 } from '../_util/newYorkTime';
 import { getIsDarkMode } from '../_util/theme';
@@ -144,7 +145,7 @@ export default function HourlyDataExportPage() {
 
     const usagePlotData: Partial<PlotData> = {
       type: 'bar',
-      x: timeValues.map(dt => formatForDisplay(dt.plus({ minutes: 30 }))),
+      x: timeValues.map(dt => formatForDisplay(dt.plus({ minutes: 30 }), NEW_YORK_TIME_ZONE)),
       y: usageValues,
       opacity: isDarkMode ? 0.6 : 0.3,
       marker: {
@@ -161,7 +162,7 @@ export default function HourlyDataExportPage() {
 
     const pricePlotData: Partial<PlotData> = {
       type: 'scatter',
-      x: timeValues.map(dt => formatForDisplay(dt)),
+      x: timeValues.map(dt => formatForDisplay(dt, NEW_YORK_TIME_ZONE)),
       y: priceValues,
       mode: 'lines',
       opacity: 0.8,

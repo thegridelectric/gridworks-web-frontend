@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import beech011 from './fixtures/beech-layout.lite-011.json';
 import elm013 from './fixtures/elm-layout.lite-013.json';
+import tariff from './fixtures/registry-example-residential.tou.tariff-000.json';
 import { AnyLayoutLite } from '../types/AnyLayoutLite';
 import { DataChannelGt } from '../types/DataChannelGt';
 import { DerivedChannelGt } from '../types/DerivedChannelGt';
 import { LayoutLite } from '../types/LayoutLite';
 import { LayoutLite013 } from '../types/old_versions/LayoutLite013';
+import { LayoutLite014 } from '../types/old_versions/LayoutLite014';
 import { SpaceheatNodeGt } from '../types/SpaceheatNodeGt';
 
 function firstIssue(result: { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } }) {
@@ -32,13 +34,13 @@ const elm014 = {
 
 describe('layout.lite 014', () => {
     it('parses elm with the registry example tariff and round-trips it', () => {
-        const parsed = LayoutLite.parse(elm014);
+        const parsed = LayoutLite014.parse(elm014);
         expect(parsed.Tariff.OnPeakWindows.length).toBe(2);
-        expect(LayoutLite.parse(JSON.parse(JSON.stringify(parsed)))).toEqual(elm014);
+        expect(LayoutLite014.parse(JSON.parse(JSON.stringify(parsed)))).toEqual(elm014);
     });
 
     it('requires the tariff', () => {
-        expect(LayoutLite.safeParse({ ...elm013, Version: '014' }).success).toBe(false);
+        expect(LayoutLite014.safeParse({ ...elm013, Version: '014' }).success).toBe(false);
     });
 
     it('resolves through AnyLayoutLite as the 014 word', () => {
@@ -46,7 +48,36 @@ describe('layout.lite 014', () => {
     });
 
     it('fails axiom 3 when a critical zone is not a zone', () => {
-        const result = LayoutLite.safeParse({ ...elm014, CriticalZoneList: ['attic'] });
+        const result = LayoutLite014.safeParse({ ...elm014, CriticalZoneList: ['attic'] });
+        expect(result.success).toBe(false);
+        if (!result.success) {
+            expect(firstIssue(result).message).toMatch(/^Axiom 3 \(CriticalZoneSubset\) failed/);
+        }
+    });
+});
+
+/** The registry's layout.lite 015 example Tariff, on elm's 013 layout. */
+const elm015 = { ...elm013, Tariff: tariff, Version: '015' };
+
+describe('layout.lite 015', () => {
+    it('parses elm with the registry example tariff and round-trips it', () => {
+        const parsed = LayoutLite.parse(elm015);
+        expect(parsed.Tariff.Periods.length).toBe(3);
+        expect(parsed.Tariff.Holidays.length).toBe(10);
+        expect(LayoutLite.parse(JSON.parse(JSON.stringify(parsed)))).toEqual(elm015);
+    });
+
+    it('requires the residential tariff, not the windows-only one', () => {
+        expect(LayoutLite.safeParse({ ...elm013, Version: '015' }).success).toBe(false);
+        expect(LayoutLite.safeParse({ ...elm014, Version: '015' }).success).toBe(false);
+    });
+
+    it('resolves through AnyLayoutLite as the 015 word', () => {
+        expect(AnyLayoutLite.parse(elm015).Version).toBe('015');
+    });
+
+    it('fails axiom 3 when a critical zone is not a zone', () => {
+        const result = LayoutLite.safeParse({ ...elm015, CriticalZoneList: ['attic'] });
         expect(result.success).toBe(false);
         if (!result.success) {
             expect(firstIssue(result).message).toMatch(/^Axiom 3 \(CriticalZoneSubset\) failed/);

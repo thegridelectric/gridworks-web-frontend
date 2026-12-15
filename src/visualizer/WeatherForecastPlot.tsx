@@ -15,7 +15,9 @@ export interface WeatherForecastPlotParams {
     plotConfig: PlotConfig,
     plotParams: Partial<PlotParams>,
     showPoints: boolean,
-    isDarkMode: boolean
+    isDarkMode: boolean,
+    /** The time axis zone: the house's tariff zone. */
+    zone: string,
 }
 
 const RDBU_REV = [
@@ -77,7 +79,7 @@ export default function WeatherForecastPlot(props: WeatherForecastPlotParams) {
         const tracesWithData: TraceWithData[] = weatherData.runs.map((run, idx) => ({
             seriesName: '',
             unit: weatherData.unit,
-            xValues: run.sliceStartsS.map(formatHourStartSForDisplay),
+            xValues: run.sliceStartsS.map((s) => formatHourStartSForDisplay(s, props.zone)),
             yValues: run.values,
             trace: {
                 dataSeriesName: '',
@@ -92,8 +94,8 @@ export default function WeatherForecastPlot(props: WeatherForecastPlotParams) {
             tracesWithData,
             showPoints: props.showPoints,
             isDarkMode: props.isDarkMode,
-            formattedStartDate: formatForDisplay(startDate),
-            formattedEndDate: formatForDisplay(endDate)
+            formattedStartDate: formatForDisplay(startDate, props.zone),
+            formattedEndDate: formatForDisplay(endDate, props.zone)
         });
         content = <Plot data={plotlyData} layout={plotlyLayout} {...props.plotParams} />
 

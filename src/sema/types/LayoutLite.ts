@@ -4,10 +4,10 @@ import { DataChannelGt } from './DataChannelGt';
 import { DerivedChannelGt } from './DerivedChannelGt';
 import { StateMachine } from './StateMachine';
 import { SpaceheatNodeGt } from './SpaceheatNodeGt';
-import { TouTariff } from './TouTariff';
+import { ResidentialTouTariff } from './ResidentialTouTariff';
 import { LAYOUT_AXIOMS } from './layoutLiteAxioms';
 
-/** Sema: https://schemas.electricity.works/types/layout.lite/014 */
+/** Sema: https://schemas.electricity.works/types/layout.lite/015 */
 export const LayoutLite = LAYOUT_AXIOMS.reduce(
     (schema, [check, message, path]) => schema.refine(check, { message, path: [path] }),
     z.strictObject({
@@ -21,9 +21,9 @@ export const LayoutLite = LAYOUT_AXIOMS.reduce(
         DataChannels: z.array(DataChannelGt),
         DerivedChannels: z.array(DerivedChannelGt),
         StateMachines: z.array(StateMachine),
-        Tariff: TouTariff,
+        Tariff: ResidentialTouTariff,
         TypeName: z.literal('layout.lite'),
-        Version: z.literal('014'),
+        Version: z.literal('015'),
     }),
 );
 export type LayoutLite = z.infer<typeof LayoutLite>;

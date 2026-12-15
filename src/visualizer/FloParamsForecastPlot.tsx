@@ -46,17 +46,19 @@ function loadForecastRmseKw(forecastKw: number[], actualKw: (number | null)[]): 
 export default function FloParamsForecastPlot(props: {
     request: FloParamsView;
     isDarkMode: boolean;
+    /** The time axis zone: the house's tariff zone. */
+    zone: string;
     /** Measured load on the request step grid; null where that hour has no samples. */
     actualKw?: (number | null)[] | null;
     /** Time ticks from the FLO summary plot so the horizon aligns. */
     summaryTimeAxis?: FloSummaryXAxisMetrics | null;
 }) {
-    const { request, isDarkMode, actualKw, summaryTimeAxis } = props;
+    const { request, isDarkMode, zone, actualKw, summaryTimeAxis } = props;
     const [rho, setRho] = useState(DIST_ENERGY_RHO);
     const scaledActual = actualKw?.map((value) => (value === null ? null : value * rho)) ?? null;
     const base = getDefaultPlotLayout(isDarkMode);
     const lines = lineColors(isDarkMode);
-    const timeAxis = floHorizonTimeAxis(base);
+    const timeAxis = floHorizonTimeAxis(base, zone);
     const timeAxisRangeAndTicks = {
         ...(summaryTimeAxis?.timeRange ? { range: summaryTimeAxis.timeRange } : {}),
         ...(summaryTimeAxis?.timeTickvals?.length
@@ -163,7 +165,7 @@ export default function FloParamsForecastPlot(props: {
             ...timeAxisRangeAndTicks,
         },
         xaxis3: {
-            ...floHorizonTimeAxis(base, { showTitle: true }),
+            ...floHorizonTimeAxis(base, zone, { showTitle: true }),
             anchor: "y3",
             matches: "x",
             ...timeAxisRangeAndTicks,

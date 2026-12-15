@@ -222,13 +222,13 @@ export interface HeatCallsPlotParams extends DefaultPlotParams {
 }
 
 export default function HeatCallsPlot(props: HeatCallsPlotParams) {
-    const { plotConfig, readingsBundleData, selectedChannels, showPoints, isDarkMode, plotParams, installationGNode } = props;
+    const { plotConfig, readingsBundleData, selectedChannels, showPoints, isDarkMode, plotParams, installationGNode, zone } = props;
 
     if (!isHeatCallsPlotSelected(selectedChannels)) {
         return null;
     }
 
-    const times = readingsBundleData.TimestampList.map(formatIsoTimeForDisplay);
+    const times = readingsBundleData.TimestampList.map((t) => formatIsoTimeForDisplay(t, zone));
     const zoneHeatChannels = buildZoneHeatChannels(readingsBundleData.ChannelReadingsList);
 
     if (!zoneHeatChannels.length) {
@@ -254,8 +254,8 @@ export default function HeatCallsPlot(props: HeatCallsPlotParams) {
     plotlyLayout.xaxis = {
         ...plotlyLayout.xaxis,
         range: [
-            formatIsoTimeForDisplay(readingsBundleData.StartTimestamp),
-            formatIsoTimeForDisplay(readingsBundleData.EndTimestamp),
+            formatIsoTimeForDisplay(readingsBundleData.StartTimestamp, zone),
+            formatIsoTimeForDisplay(readingsBundleData.EndTimestamp, zone),
         ],
     };
     plotlyLayout.yaxis = {
@@ -274,8 +274,8 @@ export default function HeatCallsPlot(props: HeatCallsPlotParams) {
         type: 'rect',
         xref: 'x',
         yref: 'paper',
-        x0: formatIsoTimeForDisplay(start),
-        x1: formatIsoTimeForDisplay(end),
+        x0: formatIsoTimeForDisplay(start, zone),
+        x1: formatIsoTimeForDisplay(end, zone),
         y0: 0,
         y1: 1,
         fillcolor: 'red',
