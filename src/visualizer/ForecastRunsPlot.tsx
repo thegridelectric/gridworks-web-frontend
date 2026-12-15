@@ -4,11 +4,10 @@ import { formatForDisplay, formatHourStartSForDisplay, type PlotConfig } from ".
 import { PlotlyWrapper } from "./PlotlyWrapper";
 import { generateDefaultPlotInfo, type TraceWithData } from "./DefaultVisualizerPlot";
 import type { DateTime } from "luxon";
-import { fetchForecastRuns, type ForecastRuns } from "./weather-api";
-import { houseWeatherBundle } from "./house-weather-bundles";
+import type { ForecastRuns } from "./weather-api";
 
 
-export interface WeatherForecastPlotParams {
+export interface ForecastRunsPlotParams {
     installationGNode: string,
     startDate: DateTime,
     endDate: DateTime,
@@ -18,6 +17,10 @@ export interface WeatherForecastPlotParams {
     isDarkMode: boolean,
     /** The time axis zone: the house's tariff zone. */
     zone: string,
+    /** The runs to draw for the house over the window; throws with the
+     *  message to show when there are none to draw. */
+    fetchRuns: (installationGNode: string, startDate: DateTime, endDate: DateTime) => Promise<ForecastRuns>,
+    loadingLabel: string,
 }
 
 const RDBU_REV = [
@@ -34,13 +37,13 @@ const RDBU_REV = [
     '#053061'
 ];
 
-/** Every temperature forecast run the house's bundle emitted over the
- *  window, the newest in red and the older ones fading by age. */
-export default function WeatherForecastPlot(props: WeatherForecastPlotParams) {
+/** Every forecast run over the window, the newest in red and the older
+ *  ones fading by age. */
+export default function ForecastRunsPlot(props: ForecastRunsPlotParams) {
 
 
-    const { startDate, endDate, installationGNode } = props
-    const [weatherData, setWeatherData] = useState<ForecastRuns | null>(null);
+    const { startDate, endDate, installationGNode, fetchRuns } = props
+    const [forecastRuns, setForecastRuns] = useState<ForecastRuns | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [plotError, setPlotError] = useState<string | null>(null);
 
@@ -48,20 +51,9 @@ export default function WeatherForecastPlot(props: WeatherForecastPlotParams) {
         const fetchDataAsync = async () => {
             setIsLoading(true);
             setPlotError(null);
-            setWeatherData(null);
-            const bundleName = houseWeatherBundle(installationGNode);
-            if (!bundleName) {
-                setPlotError(`No weather bundle is known for ${installationGNode}`);
-                setIsLoading(false);
-                return;
-            }
+            setForecastRuns(null);
             try {
-                const runs = await fetchForecastRuns({ bundleName, startDate, endDate, quantity: 'Temperature' });
-                if (!runs) {
-                    setPlotError(`Bundle ${bundleName} forecasts no temperature`);
-                } else {
-                    setWeatherData(runs);
-                }
+                setForecastRuns(await fetchRuns(installationGNode, startDate, endDate));
             } catch (error) {
                 const message = error instanceof Error ? error.message : 'Unknown error';
                 setPlotError(message);
@@ -71,14 +63,14 @@ export default function WeatherForecastPlot(props: WeatherForecastPlotParams) {
         }
         fetchDataAsync();
 
-    }, [installationGNode, startDate, endDate])
+    }, [installationGNode, startDate, endDate, fetchRuns])
 
     let content: React.ReactNode;
-    if (weatherData) {
-        const n = weatherData.runs.length;
-        const tracesWithData: TraceWithData[] = weatherData.runs.map((run, idx) => ({
+    if (forecastRuns) {
+        const n = forecastRuns.runs.length;
+        const tracesWithData: TraceWithData[] = forecastRuns.runs.map((run, idx) => ({
             seriesName: '',
-            unit: weatherData.unit,
+            unit: forecastRuns.unit,
             xValues: run.sliceStartsS.map((s) => formatHourStartSForDisplay(s, props.zone)),
             yValues: run.values,
             trace: {
@@ -100,7 +92,7 @@ export default function WeatherForecastPlot(props: WeatherForecastPlotParams) {
         content = <Plot data={plotlyData} layout={plotlyLayout} {...props.plotParams} />
 
     } else if (isLoading) {
-        content = <div className="loader" aria-label="Loading weather forecasts" />;
+        content = <div className="loader" aria-label={props.loadingLabel} />;
     } else if (plotError) {
         content = <div className="alert alert-danger mt-3 mb-0" role="alert">{plotError}</div>
     }

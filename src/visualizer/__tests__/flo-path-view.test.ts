@@ -259,15 +259,13 @@ describe('the house deficit along a path', () => {
         expect(view.penalties.map((p) => p.name).slice(-2)).toEqual(['Short-cycle penalty', 'Comfort cost']);
     });
 
-    it('draws the comfort cost and the deficit left at the end, and leaves out a stability penalty of zeros', () => {
+    it('draws the comfort cost and the deficit left at the end, and the stability penalty only when enabled', () => {
         const view = pathView(deficitWord(), 1, ZONE);
-        const zeroStability = {
-            ...view,
-            penalties: view.penalties.map((p) => (p.name === 'Stability penalty' ? { ...p, usd: p.usd.map(() => 0) } : p)),
-        };
-        const drawn = penaltyBars(zeroStability, { rswt: true, unmet: true, stability: true, shortCycle: true, terminal: true });
+        const enabled = { rswt: true, unmet: true, stability: true, shortCycle: true, terminal: true };
+        const drawn = penaltyBars(view, enabled);
         const names = drawn.series.map((s) => s.name);
-        expect(names).not.toContain('Stability penalty');
+        expect(names).toContain('Stability penalty');
+        expect(penaltyBars(view, { ...enabled, stability: false }).series.map((s) => s.name)).not.toContain('Stability penalty');
         expect(names).toContain('Comfort cost');
         const last = drawn.series[drawn.series.length - 1];
         expect(last.name).toBe('Terminal deficit cost');

@@ -37,6 +37,17 @@ const FLO_PENALTIES: FloPenalty[] = [
         ],
     },
     {
+        title: "Stability penalty",
+        enabledKey: "StabilityPenaltyEnabled",
+        fields: [
+            { key: "StabilityPenaltyWeight", label: "Weight (ω)" },
+            { key: "StabilityPenaltyDecay", label: "Decay (λ)" },
+            { key: "StabilityPenaltyThresholdKwh", label: "Threshold [kWh] (ΔE_max)" },
+            { key: "StabilityPenaltyThresholdPriceMwh", label: "Threshold [$/MWh] (Δp_max)" },
+            { key: "StabilityPenaltyHorizonHours", label: "Horizon [hours] (H)", integer: true },
+        ],
+    },
+    {
         title: "Short-cycle penalty",
         enabledKey: "ShortCyclePenaltyEnabled",
         fields: [
@@ -44,8 +55,7 @@ const FLO_PENALTIES: FloPenalty[] = [
         ],
     },
     {
-        // Distribution kWh, as the scada's house-deficit channel. The
-        // stability penalty is not offered: bruce no longer charges it.
+        // Distribution kWh, as the scada's house-deficit channel.
         title: "House deficit",
         enabledKey: "DeficitEnabled",
         fields: [
@@ -112,6 +122,11 @@ const FLO_PENALTY_FORMULAS: Partial<Record<PenaltyKey, ReactNode>> = {
     RswtPenaltyEnabled: (
         <>
             ω · p<sub>med</sub> · λ<sup>H − min(t, H)</sup> · Σ<sub>i</sub> V<sub>i</sub> · max(0, e<sup>k·(RSWT<sub>t</sub> − T<sub>i</sub>)</sup> − 1)
+        </>
+    ),
+    StabilityPenaltyEnabled: (
+        <>
+            ω · p<sub>med</sub> · λ<sup>t</sup> · |e<sub>t</sub> − ê<sub>t</sub>|
         </>
     ),
     UnmetLoadPenaltyEnabled: (

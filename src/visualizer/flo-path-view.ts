@@ -443,8 +443,7 @@ export type PenaltySeriesEnabled = {
  *  on the one below, the terminal cost on the last step only, and a y range
  *  30% above the tallest stack. A path solved with the house deficit adds
  *  its comfort cost and, on the last step, the cost of the deficit left at
- *  the end. The stability penalty, which bruce no longer charges, is left
- *  out when it is zero throughout. */
+ *  the end. */
 export function penaltyBars(
     view: FloPathView,
     enabled: PenaltySeriesEnabled,
@@ -459,9 +458,8 @@ export function penaltyBars(
     if (enabled.unmet && byName.has("Unmet load penalty")) {
         chosen.push({ name: "Unmet load penalty", color: PENALTY_FILL.unmet, y: byName.get("Unmet load penalty")! });
     }
-    const stability = byName.get("Stability penalty");
-    if (enabled.stability && stability && stability.some((v) => v !== 0)) {
-        chosen.push({ name: "Stability penalty", color: PENALTY_FILL.stability, y: stability });
+    if (enabled.stability && byName.has("Stability penalty")) {
+        chosen.push({ name: "Stability penalty", color: PENALTY_FILL.stability, y: byName.get("Stability penalty")! });
     }
     if (enabled.shortCycle && byName.has("Short-cycle penalty")) {
         chosen.push({ name: "Short-cycle penalty", color: PENALTY_FILL.shortCycle, y: byName.get("Short-cycle penalty")! });
