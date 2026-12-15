@@ -174,6 +174,24 @@ function penaltyEnabled(params: AnyFloParams | null): PenaltySeriesEnabled {
 /** Plot height; y-axis domains leave 0.08 paper gaps between the three panels. */
 const FLO_SUMMARY_HEIGHT = 1250;
 const FLO_SUMMARY_HEIGHT_NO_PENALTIES = 900;
+/** With the house deficit, a fourth, shorter panel below the penalties. */
+const FLO_SUMMARY_HEIGHT_DEFICIT = 1550;
+
+type PanelDomains = {
+    power: [number, number];
+    store: [number, number];
+    penalty: [number, number];
+    deficit: [number, number] | null;
+};
+
+function panelDomains(hasPenalties: boolean, hasDeficit: boolean): PanelDomains {
+    if (hasDeficit) {
+        return { power: [0.782, 1], store: [0.5, 0.717], penalty: [0.217, 0.435], deficit: [0, 0.152] };
+    }
+    return hasPenalties
+        ? { power: [0.72, 1], store: [0.36, 0.64], penalty: [0, 0.28], deficit: null }
+        : { power: [0.56, 1], store: [0, 0.48], penalty: [0, 0.28], deficit: null };
+}
 
 /** The tariff's on-peak hours as bands on the power panel, the price
  *  panel's pink. */
@@ -188,8 +206,10 @@ function onPeakShapesOnPowerPanel(tariff: ResidentialTouTariff, stepStartS: numb
  *  visualizer draws: heating power and, where the request is known, the
  *  forecast load and the electricity price less each step's delivery
  *  premium under the tariff, with the tariff's on-peak hours shaded; the store's
- *  layers by temperature with its state of charge; and the optimizer's
- *  penalties. With no tariff the price is drawn as the optimizer saw it
+ *  layers by temperature with its state of charge; the optimizer's
+ *  penalties; and, for a path solved with the house deficit, the heat the
+ *  house takes beside the load and a panel of the deficit the plan takes
+ *  the house through, as bruce's own plot draws them. With no tariff the price is drawn as the optimizer saw it
  *  and no hour is shaded. `onXAxisMetrics` hears where the horizon sits
  *  on the page, so controls can line up with the steps. */
 export default function FloPlot(props: {
@@ -286,6 +306,10 @@ export default function FloPlot(props: {
     const load = request === null ? null : stepThrough(request.stepStart, request.horizonEnd, request.loadKw);
     const price = request === null || priceUsdMwh === null ? null : stepThrough(request.stepStart, request.horizonEnd, priceUsdMwh);
     const hpMaxKw = Math.max(0, ...view.hpKw);
+    const deficit = hasPenalties ? view.houseDeficit : null;
+    const house = deficit === null ? null : stepThrough(view.stepStart, view.horizonEnd, deficit.houseKw);
+    const stepEdgeTimes = [...view.stepStart, view.horizonEnd];
+    const domains = panelDomains(hasPenalties, deficit !== null);
 
     const data: Data[] = [
         trace({
@@ -309,6 +333,17 @@ export default function FloPlot(props: {
             yaxis: "y",
             line: { shape: "hv", color: "rgba(214,39,40,0.6)", width: 1.5 },
             hovertemplate: "%{x|%H:%M}: %{y:.2f} kW<extra>Load</extra>",
+        })]),
+        ...(house === null ? [] : [trace({
+            type: "scatter",
+            mode: "lines",
+            name: "House",
+            x: house.x,
+            y: house.y,
+            xaxis: "x",
+            yaxis: "y",
+            line: { shape: "hv", color: "rgba(44,160,44,0.8)", width: 1.5 },
+            hovertemplate: "%{x|%H:%M}: %{y:.2f} kW<extra>House</extra>",
         })]),
         ...(price === null ? [] : [trace({
             type: "scatter",
@@ -364,12 +399,53 @@ export default function FloPlot(props: {
             marker: { color: series.color, line: { width: 0 } },
             hovertemplate: "%{y:.2f}<extra>" + series.name + "</extra>",
         })),
+        ...(deficit === null ? [] : [
+            trace({
+                type: "scatter",
+                mode: "lines+markers",
+                name: "Deficit",
+                x: stepEdgeTimes,
+                y: deficit.deficitKwh,
+                xaxis: "x4",
+                yaxis: "y6",
+                legend: "legend4",
+                line: { color: "rgb(44,160,44)", width: 1.5 },
+                marker: { size: 5 },
+                hovertemplate: "%{x|%H:%M}: %{y:.2f} kWh<extra>Deficit</extra>",
+            }),
+            trace({
+                type: "scatter",
+                mode: "markers",
+                name: "Graph level",
+                x: stepEdgeTimes,
+                y: deficit.levelKwh,
+                xaxis: "x4",
+                yaxis: "y6",
+                legend: "legend4",
+                marker: { symbol: "line-ew-open", size: 10, color: "gray", line: { width: 1.5 } },
+                hovertemplate: "%{x|%H:%M}: %{y:.2f} kWh<extra>Graph level</extra>",
+            }),
+            trace({
+                type: "scatter",
+                mode: "lines",
+                name: "D max",
+                x: [stepEdgeTimes[0], view.horizonEnd],
+                y: [deficit.maxKwh, deficit.maxKwh],
+                xaxis: "x4",
+                yaxis: "y6",
+                legend: "legend4",
+                line: { color: "rgba(214,39,40,0.6)", width: 1.5, dash: "dash" },
+                hoverinfo: "skip",
+            }),
+        ]),
     ];
 
     const timeAxis = floHorizonTimeAxis(base, zone);
-    const height = hasPenalties ? FLO_SUMMARY_HEIGHT : FLO_SUMMARY_HEIGHT_NO_PENALTIES;
-    const storeDomain = hasPenalties ? [0.36, 0.64] : [0, 0.48];
-    const powerDomain = hasPenalties ? [0.72, 1] : [0.56, 1];
+    const height = deficit !== null
+        ? FLO_SUMMARY_HEIGHT_DEFICIT
+        : hasPenalties ? FLO_SUMMARY_HEIGHT : FLO_SUMMARY_HEIGHT_NO_PENALTIES;
+    const storeDomain = domains.store;
+    const powerDomain = domains.power;
     const layout = {
         ...base,
         height,
@@ -382,10 +458,29 @@ export default function FloPlot(props: {
         xaxis: { ...timeAxis, anchor: "y" },
         xaxis2: { ...timeAxis, anchor: "y3", matches: "x" },
         xaxis3: {
-            ...floHorizonTimeAxis(base, zone, { showTitle: true }),
+            ...floHorizonTimeAxis(base, zone, { showTitle: deficit === null }),
             anchor: "y5",
             matches: "x",
         },
+        ...(deficit === null ? {} : {
+            xaxis4: {
+                ...floHorizonTimeAxis(base, zone, { showTitle: true }),
+                anchor: "y6",
+                matches: "x",
+            },
+            yaxis6: {
+                ...base.yaxis,
+                title: { text: "House deficit [kWh]" },
+                anchor: "x4",
+                domain: domains.deficit,
+                showgrid: false,
+                range: [-0.2, deficit.maxKwh * 1.15 + 0.1],
+            },
+            legend4: {
+                x: 1, y: domains.deficit![1], xref: "paper", yref: "paper", xanchor: "right", yanchor: "top",
+                bgcolor: "rgba(0,0,0,0)", font: { size: 10 },
+            },
+        }),
         yaxis: {
             ...base.yaxis,
             title: { text: "Heating power [kW]" },
@@ -424,12 +519,12 @@ export default function FloPlot(props: {
                 ...base.yaxis,
                 title: { text: "Penalty [$]" },
                 anchor: "x3",
-                domain: [0, 0.28],
+                domain: domains.penalty,
                 showgrid: false,
                 ...(penalties.yRange ? { range: penalties.yRange } : {}),
             },
             legend3: {
-                x: 1, y: 0.28, xref: "paper", yref: "paper", xanchor: "right", yanchor: "top",
+                x: 1, y: domains.penalty[1], xref: "paper", yref: "paper", xanchor: "right", yanchor: "top",
                 bgcolor: "rgba(0,0,0,0)", font: { size: 10 },
             },
         } : {}),

@@ -4,6 +4,7 @@ import GridWorksApi from "../_util/GridWorksApi";
 import { AnyFloRecommendation } from "../sema/types/AnyFloRecommendation";
 import { AnyFloParams } from "../sema/types/AnyFloParams";
 import type { FloRerunRequest } from "../sema/types/FloRerunRequest";
+import type { ForecastRun, ForecastRuns } from "./weather-api";
 
 /** The recommendation the FLO service published for the house's market
  *  slot that `time` falls in, at the version the journal holds, or null
@@ -82,4 +83,43 @@ export async function rerun(request: FloRerunRequest): Promise<AnyFloRecommendat
         const errMsg = detail || (error instanceof Error ? error.message : `Unknown error type ${typeof error}`);
         throw new Error(`FLO re-run failed: ${errMsg}`);
     }
+}
+
+/** The RSWT forecast of every `flo.params` the house sent for a market
+ *  slot from a day before the window start to its end, one run per slot,
+ *  oldest first, so the run in force at the window start is drawn too.
+ *  Values are in hundredths of a degree F, the unit the weather runs are
+ *  drawn in. */
+export async function fetchRswtForecastRuns(params: {
+    installationGNode: string;
+    startDate: DateTime;
+    endDate: DateTime;
+}): Promise<ForecastRuns> {
+    const { installationGNode, startDate, endDate } = params;
+    let found: AnyFloParams[];
+    try {
+        const res = await GridWorksApi.get<unknown>(
+            `/api/v2/installations/${installationGNode}/flo.params/window`,
+            { params: { start: startDate.minus({ hours: 24 }).toISO(), end: endDate.toISO() } },
+        );
+        found = AnyFloParams.array().parse(res.data);
+    } catch (error: unknown) {
+        const detail = isAxiosError(error) ? error.response?.data?.detail : undefined;
+        const errMsg = detail || (error instanceof Error ? error.message : `Unknown error type ${typeof error}`);
+        throw new Error(`FLO request failed: ${errMsg}`);
+    }
+
+    const runs: ForecastRun[] = found.map((p) => {
+        const sliceStartsS: number[] = [];
+        let t = p.StartUnixS;
+        for (const minutes of p.StepDurationMinutes) {
+            sliceStartsS.push(t);
+            t += minutes * 60;
+        }
+        return { createdMs: p.StartUnixS * 1000, sliceStartsS, values: p.RswtFList.map((f) => f * 100) };
+    });
+    if (runs.length === 0) {
+        throw new Error(`No FLO request was sent by ${installationGNode} over this window`);
+    }
+    return { unit: "FahrenheitX100", runs };
 }

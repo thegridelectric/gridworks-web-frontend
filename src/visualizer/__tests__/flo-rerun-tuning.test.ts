@@ -18,10 +18,10 @@ const example004 = AnyFloParams.parse(exampleParams004);
 const example005 = AnyFloParams.parse(exampleParams005);
 
 describe("the re-run's penalty tuning", () => {
-    it("names the fifteen penalty fields of flo.tuning.bruce", () => {
-        expect(PENALTY_FIELDS).toHaveLength(15);
+    it("names the fifteen penalty fields of flo.tuning.bruce and the six house deficit knobs", () => {
+        expect(PENALTY_FIELDS).toHaveLength(21);
         expect(new Set(PENALTY_FIELDS.map((f) => f.group))).toEqual(
-            new Set(["RSWT penalty", "Unmet load penalty", "Short-cycle penalty", "Stability penalty"]),
+            new Set(["RSWT penalty", "Unmet load penalty", "Short-cycle penalty", "Stability penalty", "House deficit"]),
         );
     });
 
@@ -29,7 +29,9 @@ describe("the re-run's penalty tuning", () => {
         for (const params of [orange1, example002]) {
             const tuning = penaltyTuning(params);
             expect(tuning).not.toBeNull();
-            expect(Object.keys(tuning!).sort()).toEqual(PENALTY_FIELDS.map((f) => f.key).sort());
+            expect(Object.keys(tuning!).sort()).toEqual(
+                PENALTY_FIELDS.filter((f) => f.group !== "House deficit").map((f) => f.key).sort(),
+            );
             expect(tuning!.StabilityPenaltyEnabled).toBe(params.Tuning.TypeName === "flo.tuning.bruce" && params.Tuning.StabilityPenaltyEnabled);
             expect(tuning!.UnmetLoadPenaltyEnabled).toBe(false);
             expect(tuning!.UnmetLoadPenaltyWeight).toBe(10);
@@ -133,5 +135,38 @@ describe("the re-run's penalty tuning", () => {
         const horizon = example002.StepDurationMinutes.length;
         expect(() => floRerunRequest(example002, tuning, [horizon], [])).toThrow();
         expect(() => floRerunRequest(example002, tuning, [0], [0])).toThrow();
+    });
+
+    describe("the house deficit knobs", () => {
+        const MODEL = { ChcDeltaTInterceptF: -24.556, ChcDeltaTSwtCoeff: 0.305, ChcMassFlowKgH: 771, Rho: 1.2 };
+        const withExperimental = (experimental: Record<string, unknown>) => AnyFloParams.parse({
+            ...exampleParams005,
+            Tuning: { ...exampleParams005.Tuning, Experimental: { ...exampleParams005.Tuning.Experimental, ...experimental } },
+        });
+
+        it("are offered only when the request carries the house model bruce needs", () => {
+            expect(penaltyTuning(example005)).not.toHaveProperty("DeficitEnabled");
+            expect(penaltyTuning(withExperimental({ DeficitMaxKwh: 4 }))).not.toHaveProperty("DeficitEnabled");
+            expect(penaltyTuning(withExperimental({ ...MODEL, DeficitEnabled: true, DeficitMaxKwh: 4, InitialDeficitKwh: 1.5 })))
+                .toMatchObject({
+                    DeficitEnabled: true,
+                    DeficitMaxKwh: 4,
+                    InitialDeficitKwh: 1.5,
+                    DeficitStepKwh: 1,
+                    ComfortCostWeight: 0.1,
+                    DeficitHoldingCostWeight: 0.1,
+                });
+        });
+
+        it("go back into Experimental, beside the house model, and never into the declared fields", () => {
+            const sent = withExperimental({ ...MODEL, DeficitEnabled: true, DeficitMaxKwh: 4 });
+            const tuning = penaltyTuning(sent)!;
+            const edited = withPenaltyTuning(sent, { ...tuning, DeficitEnabled: false, ComfortCostWeight: 0.3, InitialDeficitKwh: 2 });
+            expect(edited.Tuning).toMatchObject({
+                Experimental: { ...MODEL, DeficitEnabled: false, DeficitMaxKwh: 4, ComfortCostWeight: 0.3, InitialDeficitKwh: 2 },
+            });
+            expect(edited.Tuning).not.toHaveProperty("DeficitEnabled");
+            expect(penaltyTuning(edited)).toEqual({ ...tuning, DeficitEnabled: false, ComfortCostWeight: 0.3, InitialDeficitKwh: 2 });
+        });
     });
 });

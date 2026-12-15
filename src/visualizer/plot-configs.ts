@@ -44,7 +44,7 @@ export interface PlotTraceConfig {
 
 export interface PlotConfig {
     title: string,
-    plotType?: 'Default' | 'PriceForecast' | 'WeatherForecast' | 'HeatCalls' | null,
+    plotType?: 'Default' | 'PriceForecast' | 'WeatherForecast' | 'RswtForecast' | 'HeatCalls' | null,
     legendOrientation?: 'h' | 'v' | undefined,   // Default is 'v'
     yAxis1?: PlotAxisConfig,
     yAxis2?: PlotAxisConfig | undefined,
@@ -482,6 +482,14 @@ const WEATHER_CONFIG: PlotConfig = {
     },
 }
 
+const RSWT_FORECAST_CONFIG: PlotConfig = {
+    title: 'RSWT Forecasts',
+    plotType: 'RswtForecast',
+    yAxis1: {
+        titleText: 'RSWT [°F]',
+    },
+}
+
 export const PLOT_CONFIGS = [
     HEAT_PUMP_PLOT_CONFIG,
     PRICING_CONFIG,
@@ -496,6 +504,7 @@ export const PLOT_CONFIGS = [
     LC_STATE_CONFIG,
     LTN_STATE_CONFIG,
     WEATHER_CONFIG,
+    RSWT_FORECAST_CONFIG,
 ];
 
 const THEME_DARK: Record<string, string> = {
