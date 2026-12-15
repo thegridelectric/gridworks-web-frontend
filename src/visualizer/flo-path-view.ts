@@ -34,6 +34,56 @@ function unmetLoadPenaltyUsdList(bruce: BrucePenalties): number[] | null {
     return series.success && series.data.length === bruce.RswtPenaltyUsdList.length ? series.data : null;
 }
 
+/** The house deficit along the path, as bruce states it in a
+ *  `flo.path.penalties.bruce` 002 Experimental when the deficit is on.
+ *  Hand-coded: no word declares these keys. The house heat is in heat
+ *  pump thermal kWh, like the request's load; the deficits, at the start
+ *  and at the end of each step, in distribution kWh, like the scada's
+ *  house-deficit channel. */
+const HouseDeficitExperimental = z.object({
+    ComfortCostUsdList: z.array(z.number()),
+    HouseHeatKwhList: z.array(z.number()),
+    HouseDeficitKwhList: z.array(z.number()),
+    HouseDeficitLevelKwhList: z.array(z.number()),
+    HouseDeficitMaxKwh: z.number(),
+    TerminalDeficitCostUsd: z.number(),
+});
+
+/** What the FLO view draws of the house deficit along one pair's path. */
+export type HouseDeficitView = {
+    /** Heat the house takes per step, in kW. */
+    houseKw: number[];
+    /** The deficit at the start and at the end of each step: one more than the steps. */
+    deficitKwh: number[];
+    /** The graph's deficit level at the same times. */
+    levelKwh: number[];
+    maxKwh: number;
+    comfortCostUsd: number[];
+    terminalCostUsd: number;
+};
+
+/** The deficit series, or null when the penalties word holds none of the
+ *  path's step count (a solve with the deficit off, or an older word). */
+function houseDeficitView(bruce: BrucePenalties, stepMinutes: number[]): HouseDeficitView | null {
+    if (bruce.Version !== "002") return null;
+    const parsed = HouseDeficitExperimental.safeParse(bruce.Experimental);
+    if (!parsed.success) return null;
+    const d = parsed.data;
+    const n = stepMinutes.length;
+    if (d.HouseHeatKwhList.length !== n || d.ComfortCostUsdList.length !== n
+        || d.HouseDeficitKwhList.length !== n + 1 || d.HouseDeficitLevelKwhList.length !== n + 1) {
+        return null;
+    }
+    return {
+        houseKw: d.HouseHeatKwhList.map((kwh, i) => kwh / (stepMinutes[i] / 60)),
+        deficitKwh: d.HouseDeficitKwhList,
+        levelKwh: d.HouseDeficitLevelKwhList,
+        maxKwh: d.HouseDeficitMaxKwh,
+        comfortCostUsd: d.ComfortCostUsdList,
+        terminalCostUsd: d.TerminalDeficitCostUsd,
+    };
+}
+
 /** One of the optimizer's penalty series, stacked on the ones before it. */
 export type PenaltyView = {
     name: string;
@@ -67,6 +117,8 @@ export type FloPathView = {
     socPct: number[] | null;
     terminalCostPct: number | null;
     pathCostUsd: number | null;
+    /** Null when the path was solved without the house deficit. */
+    houseDeficit: HouseDeficitView | null;
 };
 
 /** The pair whose segment contains `priceMwh`. Pairs are in descending price
@@ -128,6 +180,7 @@ export function pathView(recommendation: AnyFloRecommendation, pairIndex: number
     }
     const bruce = recommendation.Version === "000" ? undefined : recommendation.PathPenaltiesList?.[pairIndex];
     const penalties: PenaltyView[] = [];
+    const houseDeficit = bruce ? houseDeficitView(bruce, path.StepDurationMinutes) : null;
     if (bruce) {
         const series: [string, number[]][] = [["RSWT penalty", bruce.RswtPenaltyUsdList]];
         const unmetLoad = unmetLoadPenaltyUsdList(bruce);
@@ -138,6 +191,9 @@ export function pathView(recommendation: AnyFloRecommendation, pairIndex: number
             ["Stability penalty", bruce.StabilityPenaltyUsdList],
             ["Short-cycle penalty", bruce.ShortCyclePenaltyUsdList],
         );
+        if (houseDeficit !== null) {
+            series.push(["Comfort cost", houseDeficit.comfortCostUsd]);
+        }
         const base = bruce.RswtPenaltyUsdList.map(() => 0);
         for (const [name, usd] of series) {
             penalties.push({ name, usd, base: [...base] });
@@ -166,6 +222,7 @@ export function pathView(recommendation: AnyFloRecommendation, pairIndex: number
             ? (100 * bruce.TerminalCostUsd) / bruce.TerminalCostEmptyStoreUsd
             : null,
         pathCostUsd: bruce ? bruce.PathCostUsd : null,
+        houseDeficit,
     };
 }
 
@@ -367,7 +424,9 @@ const PENALTY_FILL = {
     unmet: "rgba(214,39,40,0.7)",
     stability: "rgba(148,103,189,0.7)",
     shortCycle: "rgba(23,190,207,0.7)",
+    comfort: "rgba(188,189,34,0.7)",
     terminal: "rgba(44,160,44,0.7)",
+    terminalDeficit: "rgba(140,86,75,0.7)",
 } as const;
 
 /** Which penalty series the tuning drew. A request with no bruce tuning
@@ -382,7 +441,10 @@ export type PenaltySeriesEnabled = {
 
 /** The penalty panel as bruce's visualizer stacks it: each enabled series
  *  on the one below, the terminal cost on the last step only, and a y range
- *  30% above the tallest stack. */
+ *  30% above the tallest stack. A path solved with the house deficit adds
+ *  its comfort cost and, on the last step, the cost of the deficit left at
+ *  the end. The stability penalty, which bruce no longer charges, is left
+ *  out when it is zero throughout. */
 export function penaltyBars(
     view: FloPathView,
     enabled: PenaltySeriesEnabled,
@@ -397,11 +459,15 @@ export function penaltyBars(
     if (enabled.unmet && byName.has("Unmet load penalty")) {
         chosen.push({ name: "Unmet load penalty", color: PENALTY_FILL.unmet, y: byName.get("Unmet load penalty")! });
     }
-    if (enabled.stability && byName.has("Stability penalty")) {
-        chosen.push({ name: "Stability penalty", color: PENALTY_FILL.stability, y: byName.get("Stability penalty")! });
+    const stability = byName.get("Stability penalty");
+    if (enabled.stability && stability && stability.some((v) => v !== 0)) {
+        chosen.push({ name: "Stability penalty", color: PENALTY_FILL.stability, y: stability });
     }
     if (enabled.shortCycle && byName.has("Short-cycle penalty")) {
         chosen.push({ name: "Short-cycle penalty", color: PENALTY_FILL.shortCycle, y: byName.get("Short-cycle penalty")! });
+    }
+    if (byName.has("Comfort cost")) {
+        chosen.push({ name: "Comfort cost", color: PENALTY_FILL.comfort, y: byName.get("Comfort cost")! });
     }
     if (enabled.terminal && view.terminalCostUsd !== null && last >= 0) {
         const y = [...zeros];
@@ -412,6 +478,11 @@ export function penaltyBars(
             color: PENALTY_FILL.terminal,
             y,
         });
+    }
+    if (enabled.terminal && view.houseDeficit !== null && view.houseDeficit.terminalCostUsd > 0 && last >= 0) {
+        const y = [...zeros];
+        y[last] = view.houseDeficit.terminalCostUsd;
+        chosen.push({ name: "Terminal deficit cost", color: PENALTY_FILL.terminalDeficit, y });
     }
     const stack = [...zeros];
     const series = chosen.map((item) => {

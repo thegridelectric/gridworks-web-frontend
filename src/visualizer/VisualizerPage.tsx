@@ -75,7 +75,9 @@ export default function VisualizerPage() {
     const [floModeTracking, setFloModeTracking] = useState<boolean | null>(true);
     const [rerunAvailable, setRerunAvailable] = useState(false);
     const [isRerunning, setIsRerunning] = useState(false);
-    const [floRerunRecommendation, setFloRerunRecommendation] = useState<AnyFloRecommendation | null>(null);
+    // The re-run's answer and the params it was solved with (the hour's,
+    // with the pen mode's tuning), so the plot draws the penalties it turned on.
+    const [floRerun, setFloRerun] = useState<{ recommendation: AnyFloRecommendation; params: AnyFloParams } | null>(null);
     const [floSummaryXAxisMetrics, setFloSummaryXAxisMetrics] = useState<FloSummaryXAxisMetrics | null>(null);
     const onFloSummaryXAxisMetrics = useCallback((next: FloSummaryXAxisMetrics | null) => {
         setFloSummaryXAxisMetrics((prev) => (floSummaryXAxisMetricsEqual(prev, next) ? prev : next));
@@ -136,7 +138,7 @@ export default function VisualizerPage() {
     // path, so the pencil stays hidden wherever the route is absent.
     useEffect(() => {
         setRerunAvailable(false);
-        setFloRerunRecommendation(null);
+        setFloRerun(null);
         if (!installationGNode) {
             return;
         }
@@ -234,7 +236,7 @@ export default function VisualizerPage() {
         setFloRealPriceMwh(null);
         setFloNotice(null);
         setFloPairIndex(0);
-        setFloRerunRecommendation(null);
+        setFloRerun(null);
         setFloHorizonBarSelections({ top: [], bottom: [] });
         setFloTuningDraft({});
         setFloModeTracking(true);
@@ -420,7 +422,7 @@ export default function VisualizerPage() {
                 ));
                 setFloTuningDraft(floPenaltyTuningDraft((params && penaltyTuning(params)) ?? {}));
                 setFloModeTracking(params === null ? true : heatPumpModeTrackingEnabled(params));
-                setFloRerunRecommendation(null);
+                setFloRerun(null);
             }
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Unknown error';
@@ -454,17 +456,18 @@ export default function VisualizerPage() {
         setPlotError(null);
         setIsRerunning(true);
         try {
-            const answer = await rerun(floRerunRequest(
+            const request = floRerunRequest(
                 floParams,
                 { ...base, ...values } as PenaltyTuning,
                 floHorizonSelectedSteps(floHorizonBarSelections.top),
                 floHorizonSelectedSteps(floHorizonBarSelections.bottom),
                 floModeTracking,
-            ));
+            );
+            const answer = await rerun(request);
             if (generation !== floQueryGeneration.current) {
                 return;
             }
-            setFloRerunRecommendation(answer);
+            setFloRerun({ recommendation: answer, params: request.Params });
         } catch (error) {
             setPlotError(error instanceof Error ? error.message : "Unknown error");
         } finally {
@@ -494,10 +497,13 @@ export default function VisualizerPage() {
     const floOnPeakSteps = floRequestView === null || tariff === null
         ? []
         : onPeakStepMask(tariff, floRequestView.stepStartS);
-    const shownFloRecommendation = floRerunRecommendation ?? floRecommendation;
-    const shownFloPairIndex = floRerunRecommendation === null
+    const shownFloRecommendation = floRerun?.recommendation ?? floRecommendation;
+    const shownFloPairIndex = floRerun === null
         ? floPairIndex
-        : defaultPairIndex(floRerunRecommendation, floParams);
+        : defaultPairIndex(floRerun.recommendation, floParams);
+    // The params the shown path was solved with: their tuning says which
+    // penalties the plot draws.
+    const shownFloParams = floRerun?.params ?? floParams;
     const floBid = shownFloRecommendation && floParams
         ? bidView(shownFloRecommendation, floParams, floRealPriceMwh)
         : null;
@@ -725,7 +731,7 @@ export default function VisualizerPage() {
                         <div className="visualizer-server-plots-root">
                             <FloPlot
                                 recommendation={shownFloRecommendation}
-                                params={floParams}
+                                params={shownFloParams}
                                 tariff={tariff}
                                 pairIndex={shownFloPairIndex}
                                 isDarkMode={getIsDarkMode()}

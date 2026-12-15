@@ -22,10 +22,44 @@ export const PENALTY_FIELDS = [
     { key: "StabilityPenaltyThresholdKwh", group: "Stability penalty", label: "Threshold [kWh]" },
     { key: "StabilityPenaltyThresholdPriceMwh", group: "Stability penalty", label: "Threshold price [$/MWh]" },
     { key: "StabilityPenaltyHorizonHours", group: "Stability penalty", label: "Horizon [h]" },
+    { key: "DeficitEnabled", group: "House deficit", label: "Enabled" },
+    { key: "DeficitMaxKwh", group: "House deficit", label: "Max deficit [kWh]" },
+    { key: "DeficitStepKwh", group: "House deficit", label: "Level step [kWh]" },
+    { key: "InitialDeficitKwh", group: "House deficit", label: "Initial deficit [kWh]" },
+    { key: "DeficitHoldingCostWeight", group: "House deficit", label: "Holding cost weight" },
+    { key: "ComfortCostWeight", group: "House deficit", label: "Comfort cost weight" },
 ] as const;
 
 export type PenaltyKey = (typeof PENALTY_FIELDS)[number]["key"];
-export type PenaltyTuning = Pick<FloTuningBruce002, PenaltyKey>;
+
+/** The house deficit's knobs (optimal-flexibility's docs/house_thermal_mass.md),
+ *  keys of a `flo.tuning.bruce` 003 Experimental. Hand-coded: no word
+ *  declares them. The kWh are distribution kWh, as the scada measures them. */
+const DeficitKnobsExperimental = z.object({
+    DeficitEnabled: z.boolean().default(false),
+    DeficitMaxKwh: z.number(),
+    DeficitStepKwh: z.number().default(1),
+    InitialDeficitKwh: z.number().default(0),
+    DeficitHoldingCostWeight: z.number().default(0.1),
+    ComfortCostWeight: z.number().default(0.1),
+});
+export type DeficitKnobs = z.infer<typeof DeficitKnobsExperimental>;
+const DEFICIT_KEYS: readonly string[] = Object.keys(DeficitKnobsExperimental.shape);
+
+/** What bruce needs beside the knobs to model the house, which the LTN copies
+ *  from its heating curve into Experimental when it turns the deficit on. A
+ *  request without them cannot be re-run with the deficit on. */
+const DeficitModel = z.object({
+    ChcDeltaTInterceptF: z.number(),
+    ChcDeltaTSwtCoeff: z.number(),
+    ChcMassFlowKgH: z.number(),
+    Rho: z.number(),
+});
+
+type DeclaredKey = Exclude<PenaltyKey, keyof DeficitKnobs>;
+/** The penalty tuning a re-run may change. The deficit's knobs are there only
+ *  when the request can be re-run with the deficit on (deficitKnobs). */
+export type PenaltyTuning = Pick<FloTuningBruce002, DeclaredKey> & Partial<DeficitKnobs>;
 
 /** A request's bruce Tuning, at whichever `flo.tuning.bruce` version the
  *  request holds. */
@@ -81,8 +115,27 @@ export function unmetLoadKnobs(tuning: BruceTuning): UnmetLoadKnobs | null {
     return null;
 }
 
-function withoutUnmetLoad(fields: object): Record<string, unknown> {
-    return Object.fromEntries(Object.entries(fields).filter(([key]) => !UNMET_LOAD_KEYS.includes(key)));
+/** The deficit knobs a bruce tuning states, with bruce's defaults for the
+ *  optional ones. Null unless a 003 tuning's Experimental holds
+ *  DeficitMaxKwh and the house model the LTN sends with it (DeficitModel),
+ *  or holds a knob of the wrong type. */
+export function deficitKnobs(tuning: BruceTuning): DeficitKnobs | null {
+    if (tuning.Version !== "003" || !DeficitModel.safeParse(tuning.Experimental).success) {
+        return null;
+    }
+    const knobs = DeficitKnobsExperimental.safeParse(tuning.Experimental);
+    return knobs.success ? knobs.data : null;
+}
+
+/** The fields without the ones kept in Experimental. */
+function withoutExperimental(fields: object): Record<string, unknown> {
+    return Object.fromEntries(
+        Object.entries(fields).filter(([key]) => !UNMET_LOAD_KEYS.includes(key) && !DEFICIT_KEYS.includes(key)),
+    );
+}
+
+function pickExperimental(fields: object, keys: readonly string[]): Record<string, unknown> {
+    return Object.fromEntries(Object.entries(fields).filter(([key, value]) => keys.includes(key) && value !== undefined));
 }
 
 /** The penalty tuning the hour's request was solved with, or null when
@@ -92,8 +145,13 @@ export function penaltyTuning(params: AnyFloParams): PenaltyTuning | null {
     if (tuning.TypeName !== "flo.tuning.bruce") {
         return null;
     }
-    const withUnmetLoad = { ...tuning, ...(unmetLoadKnobs(tuning) ?? UNMET_LOAD_OFF) };
-    return Object.fromEntries(PENALTY_FIELDS.map((f) => [f.key, withUnmetLoad[f.key]])) as PenaltyTuning;
+    const deficit = deficitKnobs(tuning);
+    const withKnobs: Record<string, unknown> = { ...tuning, ...(unmetLoadKnobs(tuning) ?? UNMET_LOAD_OFF), ...(deficit ?? {}) };
+    return Object.fromEntries(
+        PENALTY_FIELDS
+            .filter((f) => deficit !== null || !DEFICIT_KEYS.includes(f.key))
+            .map((f) => [f.key, withKnobs[f.key]]),
+    ) as PenaltyTuning;
 }
 
 /** The hour's request with its bruce Tuning's penalty fields replaced, as
@@ -102,7 +160,8 @@ export function penaltyTuning(params: AnyFloParams): PenaltyTuning | null {
  *  stays 005 and a 002 to 004 request becomes 004, its Tuning
  *  `flo.tuning.bruce` 003 with the unmet-load knobs and
  *  `HeatPumpModeTrackingEnabled` in Experimental beside the keys it
- *  already held; a 001 request stays 001 and drops the unmet-load knobs. */
+ *  already held, and the deficit knobs there when the tuning has them; a
+ *  001 request stays 001 and drops the unmet-load knobs. */
 export function withPenaltyTuning(
     params: AnyFloParams,
     tuning: PenaltyTuning,
@@ -111,7 +170,7 @@ export function withPenaltyTuning(
     if (params.Tuning.TypeName !== "flo.tuning.bruce") {
         throw new Error(`A re-run edits flo.tuning.bruce; this request's Tuning is ${params.Tuning.TypeName}`);
     }
-    const declared = withoutUnmetLoad(tuning);
+    const declared = withoutExperimental(tuning);
     if (params.Version === "001") {
         return AnyFloParams.parse({ ...params, Tuning: { ...params.Tuning, ...declared } });
     }
@@ -124,9 +183,14 @@ export function withPenaltyTuning(
         ...params,
         Version: params.Version === "005" ? "005" : "004",
         Tuning: {
-            ...withoutUnmetLoad(params.Tuning),
+            ...withoutExperimental(params.Tuning),
             ...declared,
-            Experimental: { ...experimental, ...knobs, [HEAT_PUMP_MODE_TRACKING_KEY]: modeTrackingEnabled },
+            Experimental: {
+                ...experimental,
+                ...knobs,
+                ...pickExperimental(tuning, DEFICIT_KEYS),
+                [HEAT_PUMP_MODE_TRACKING_KEY]: modeTrackingEnabled,
+            },
             Version: "003",
         },
     });

@@ -8,6 +8,8 @@ type FloPenaltyField = {
     key: PenaltyKey;
     label: string;
     integer?: boolean;
+    /** The least value bruce takes: above 0, or 0 and above. */
+    min?: "positive" | "nonNegative";
 };
 
 type FloPenalty = {
@@ -35,27 +37,29 @@ const FLO_PENALTIES: FloPenalty[] = [
         ],
     },
     {
-        title: "Stability penalty",
-        enabledKey: "StabilityPenaltyEnabled",
-        fields: [
-            { key: "StabilityPenaltyWeight", label: "Weight (ω)" },
-            { key: "StabilityPenaltyDecay", label: "Decay (λ)" },
-            { key: "StabilityPenaltyThresholdKwh", label: "Threshold [kWh] (ΔE_max)" },
-            { key: "StabilityPenaltyThresholdPriceMwh", label: "Threshold [$/MWh] (Δp_max)" },
-            { key: "StabilityPenaltyHorizonHours", label: "Horizon [hours] (H)", integer: true },
-        ],
-    },
-    {
         title: "Short-cycle penalty",
         enabledKey: "ShortCyclePenaltyEnabled",
         fields: [
             { key: "ShortCyclePenaltyWeight", label: "Weight (ω)" },
         ],
     },
+    {
+        // Distribution kWh, as the scada's house-deficit channel. The
+        // stability penalty is not offered: bruce no longer charges it.
+        title: "House deficit",
+        enabledKey: "DeficitEnabled",
+        fields: [
+            { key: "InitialDeficitKwh", label: "Initial deficit [kWh] (D₀)", min: "nonNegative" },
+            { key: "DeficitMaxKwh", label: "Max deficit [kWh] (D_max)", min: "positive" },
+            { key: "DeficitStepKwh", label: "Level step [kWh]", min: "positive" },
+            { key: "DeficitHoldingCostWeight", label: "Holding weight (v)", min: "nonNegative" },
+            { key: "ComfortCostWeight", label: "Comfort weight (w)", min: "nonNegative" },
+        ],
+    },
 ];
 
-const INTEGER_KEYS = new Set<PenaltyKey>(
-    FLO_PENALTIES.flatMap((p) => p.fields.filter((f) => f.integer).map((f) => f.key)),
+const FIELDS = new Map<PenaltyKey, FloPenaltyField>(
+    FLO_PENALTIES.flatMap((p) => p.fields.map((f) => [f.key, f] as const)),
 );
 
 export function parseFloPenaltyFieldValue(key: PenaltyKey, raw: string): number | null {
@@ -63,7 +67,11 @@ export function parseFloPenaltyFieldValue(key: PenaltyKey, raw: string): number 
         return null;
     }
     const value = Number(raw);
-    if (!Number.isFinite(value) || (INTEGER_KEYS.has(key) && !Number.isInteger(value))) {
+    const field = FIELDS.get(key);
+    if (!Number.isFinite(value) || (field?.integer && !Number.isInteger(value))) {
+        return null;
+    }
+    if ((field?.min === "positive" && value <= 0) || (field?.min === "nonNegative" && value < 0)) {
         return null;
     }
     return value;
@@ -106,11 +114,6 @@ const FLO_PENALTY_FORMULAS: Partial<Record<PenaltyKey, ReactNode>> = {
             ω · p<sub>med</sub> · λ<sup>H − min(t, H)</sup> · Σ<sub>i</sub> V<sub>i</sub> · max(0, e<sup>k·(RSWT<sub>t</sub> − T<sub>i</sub>)</sup> − 1)
         </>
     ),
-    StabilityPenaltyEnabled: (
-        <>
-            ω · p<sub>med</sub> · λ<sup>t</sup> · |e<sub>t</sub> − ê<sub>t</sub>|
-        </>
-    ),
     UnmetLoadPenaltyEnabled: (
         <>
             ω · max(p / COP) · max(0, E(s<sub>t+1</sub>) − (E(s<sub>t</sub>) + ΔE<sub>t</sub>) − L<sub>t</sub>)
@@ -119,6 +122,11 @@ const FLO_PENALTY_FORMULAS: Partial<Record<PenaltyKey, ReactNode>> = {
     ShortCyclePenaltyEnabled: (
         <>
             ω · p<sub>med</sub> · (1 − Q<sub>t</sub> / Q<sub>t</sub><sup>max</sup>)
+        </>
+    ),
+    DeficitEnabled: (
+        <>
+            p<sub>max</sub> · (v · D′ + w · D′<sup>2</sup> / D<sub>max</sub>)
         </>
     ),
 };

@@ -227,3 +227,59 @@ describe('the FLO params view', () => {
         expect(view.rswtF[5]).toBeCloseTo(params.RswtFList[5]);
     });
 });
+
+describe('the house deficit along a path', () => {
+    const deficitWord = () => {
+        const word = structuredClone(orange1Recommendation001);
+        word.Version = '003';
+        const n = word.OptimalPathList[0].StepDurationMinutes.length;
+        const penaltiesList = word.PathPenaltiesList.map((penalties) => ({
+            ...penalties,
+            Version: '002',
+            Experimental: {
+                UnmetLoadPenaltyUsdList: penalties.RswtPenaltyUsdList.map(() => 0),
+                ComfortCostUsdList: penalties.RswtPenaltyUsdList.map(() => 0.5),
+                HouseHeatKwhList: penalties.RswtPenaltyUsdList.map(() => 6),
+                HouseDeficitKwhList: Array.from({ length: n + 1 }, (_, i) => Math.min(i * 0.5, 4)),
+                HouseDeficitLevelKwhList: Array.from({ length: n + 1 }, (_, i) => Math.min(Math.round(i * 0.5), 4)),
+                HouseDeficitMaxKwh: 4,
+                TerminalDeficitCostUsd: 1.5,
+            },
+        }));
+        return AnyFloRecommendation.parse({ ...word, PathPenaltiesList: penaltiesList });
+    };
+
+    it('reads the deficit series and stacks the comfort cost after the short-cycle penalty', () => {
+        const view = pathView(deficitWord(), 1);
+        expect(view.houseDeficit).not.toBeNull();
+        expect(view.houseDeficit!.deficitKwh).toHaveLength(view.stepStart.length + 1);
+        expect(view.houseDeficit!.houseKw[0]).toBeCloseTo(6 / (view.barWidthMs[0] / 0.9 / 3_600_000));
+        expect(view.houseDeficit!.maxKwh).toBe(4);
+        expect(view.penalties.map((p) => p.name).slice(-2)).toEqual(['Short-cycle penalty', 'Comfort cost']);
+    });
+
+    it('draws the comfort cost and the deficit left at the end, and leaves out a stability penalty of zeros', () => {
+        const view = pathView(deficitWord(), 1);
+        const zeroStability = {
+            ...view,
+            penalties: view.penalties.map((p) => (p.name === 'Stability penalty' ? { ...p, usd: p.usd.map(() => 0) } : p)),
+        };
+        const drawn = penaltyBars(zeroStability, { rswt: true, unmet: true, stability: true, shortCycle: true, terminal: true });
+        const names = drawn.series.map((s) => s.name);
+        expect(names).not.toContain('Stability penalty');
+        expect(names).toContain('Comfort cost');
+        const last = drawn.series[drawn.series.length - 1];
+        expect(last.name).toBe('Terminal deficit cost');
+        expect(last.y[last.y.length - 1]).toBe(1.5);
+    });
+
+    it('has no deficit view when the series are absent or not the path\'s length', () => {
+        expect(pathView(orange1, 1).houseDeficit).toBeNull();
+        const word = deficitWord();
+        const bruce = word.Version === '003' ? word.PathPenaltiesList![1] : null;
+        if (bruce && bruce.Version === '002') {
+            bruce.Experimental.HouseDeficitKwhList = [0];
+        }
+        expect(pathView(word, 1).houseDeficit).toBeNull();
+    });
+});
