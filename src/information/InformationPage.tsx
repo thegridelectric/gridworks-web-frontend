@@ -4,6 +4,7 @@ import { DateTime } from 'luxon';
 import SingleInstallationPicker from '../_shared/SingleInstallationPicker';
 import SessionContext, { installationRoleForGNode } from '../_util/SessionContext';
 import { useRouteInfo } from '../_util/useRouteInfo';
+import { hardwareLayoutTypeName, legacyDeployment } from '../sema/types/AnyLayoutLite';
 import { layoutHasSiegLoop } from '../sema/plantLoops';
 
 import './InformationPage.css';
@@ -31,8 +32,7 @@ export default function InformationPage() {
   const selectedHouseDisplay = (installation?.GNodeAlias || installation?.DisplayName || '').trim();
   const hasSelectedHouse = selectedHouseDisplay.length > 0;
   const layout = installation?.Layout ?? null;
-  /** The deployment fields `layout.lite` 013 retires, read from the earlier versions. */
-  const legacy = layout && layout.Version !== '013' && layout.Version !== '014' && layout.Version !== '015' ? layout : null;
+  const legacy = layout ? legacyDeployment(layout) : undefined;
   const status = installation?.OperatingStatus ?? null;
 
   const statusRows: [string, string | undefined][] = [
@@ -49,7 +49,7 @@ export default function InformationPage() {
   const hardwareRows: [string, string | undefined][] = layout
     ? [
         ['Layout', `${layout.TypeName} ${layout.Version}`],
-        ['Hardware layout', layout.Version === '013' || layout.Version === '014' || layout.Version === '015' ? layout.HardwareLayoutTypeName : undefined],
+        ['Hardware layout', hardwareLayoutTypeName(layout)],
         ['Strategy', legacy?.Strategy],
         ['Seasonal storage mode', legacy?.SeasonalStorageMode],
         ['Store tanks', legacy ? String(legacy.TotalStoreTanks) : undefined],

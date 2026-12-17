@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { semaStrEnum } from './semaEnum';
 
-/** Sema: https://schemas.electricity.works/enums/gw1.actor.class/014 */
+/** Sema: https://schemas.electricity.works/enums/gw1.actor.class/015 */
 export const ActorClass = semaStrEnum(
     'gw1.actor.class',
-    '014',
+    '015',
     [
         'NoActor',
         'PrimaryScada',
@@ -37,6 +37,7 @@ export const ActorClass = semaStrEnum(
         'FiveVBoss',
         'HpWatch',
         'ColdWatch',
+        'I2cCtReader',
     ],
     'NoActor',
 );

@@ -4,6 +4,7 @@ import GridWorksApi from "../_util/GridWorksApi";
 import type { DayOfWeek } from "../sema/enums/DayOfWeek";
 import type { TouPeriod } from "../sema/enums/TouPeriod";
 import type { AnyHouseSummary } from "../sema/types/AnyHouseSummary";
+import { layoutTariff as tariffOfLayout } from "../sema/types/AnyLayoutLite";
 import type { GregorianHoliday } from "../sema/types/GregorianHoliday";
 import { ResidentialTouTariff } from "../sema/types/ResidentialTouTariff";
 import { formatForDisplay } from "./plot-configs";
@@ -16,11 +17,11 @@ export async function fetchTouTariff(): Promise<ResidentialTouTariff> {
     return ResidentialTouTariff.parse(res.data);
 }
 
-/** The tariff the house's layout states, when the layout is `layout.lite`
- *  015; null for an older layout. */
+/** The tariff the house's layout states; null for a layout version with
+ *  none. */
 export function layoutTariff(summary: AnyHouseSummary | undefined): ResidentialTouTariff | null {
     const layout = summary?.Layout;
-    return layout?.Version === "015" ? layout.Tariff : null;
+    return layout ? (tariffOfLayout(layout) ?? null) : null;
 }
 
 /** The tariff the house is billed on: its layout's, else the fleet's one

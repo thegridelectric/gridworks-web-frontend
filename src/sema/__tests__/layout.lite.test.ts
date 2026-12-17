@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import beech011 from './fixtures/beech-layout.lite-011.json';
 import elm013 from './fixtures/elm-layout.lite-013.json';
 import tariff from './fixtures/registry-example-residential.tou.tariff-000.json';
-import { AnyLayoutLite } from '../types/AnyLayoutLite';
+import { AnyLayoutLite, hardwareLayoutTypeName, layoutTariff, legacyDeployment } from '../types/AnyLayoutLite';
 import { DataChannelGt } from '../types/DataChannelGt';
 import { DerivedChannelGt } from '../types/DerivedChannelGt';
 import { LayoutLite } from '../types/LayoutLite';
 import { LayoutLite013 } from '../types/old_versions/LayoutLite013';
 import { LayoutLite014 } from '../types/old_versions/LayoutLite014';
+import { LayoutLite015 } from '../types/old_versions/LayoutLite015';
 import { SpaceheatNodeGt } from '../types/SpaceheatNodeGt';
+import { SpaceheatNodeGt303 } from '../types/old_versions/SpaceheatNodeGt303';
 
 function firstIssue(result: { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } }) {
     const issue = result.error.issues[0];
@@ -61,15 +63,15 @@ const elm015 = { ...elm013, Tariff: tariff, Version: '015' };
 
 describe('layout.lite 015', () => {
     it('parses elm with the registry example tariff and round-trips it', () => {
-        const parsed = LayoutLite.parse(elm015);
+        const parsed = LayoutLite015.parse(elm015);
         expect(parsed.Tariff.Periods.length).toBe(3);
         expect(parsed.Tariff.Holidays.length).toBe(10);
-        expect(LayoutLite.parse(JSON.parse(JSON.stringify(parsed)))).toEqual(elm015);
+        expect(LayoutLite015.parse(JSON.parse(JSON.stringify(parsed)))).toEqual(elm015);
     });
 
     it('requires the residential tariff, not the windows-only one', () => {
-        expect(LayoutLite.safeParse({ ...elm013, Version: '015' }).success).toBe(false);
-        expect(LayoutLite.safeParse({ ...elm014, Version: '015' }).success).toBe(false);
+        expect(LayoutLite015.safeParse({ ...elm013, Version: '015' }).success).toBe(false);
+        expect(LayoutLite015.safeParse({ ...elm014, Version: '015' }).success).toBe(false);
     });
 
     it('resolves through AnyLayoutLite as the 015 word', () => {
@@ -77,11 +79,59 @@ describe('layout.lite 015', () => {
     });
 
     it('fails axiom 3 when a critical zone is not a zone', () => {
-        const result = LayoutLite.safeParse({ ...elm015, CriticalZoneList: ['attic'] });
+        const result = LayoutLite015.safeParse({ ...elm015, CriticalZoneList: ['attic'] });
         expect(result.success).toBe(false);
         if (!result.success) {
             expect(firstIssue(result).message).toMatch(/^Axiom 3 \(CriticalZoneSubset\) failed/);
         }
+    });
+});
+
+/** Elm's 015 layout with every node at spaceheat.node.gt 304, the one change 016 makes. */
+const elm016 = { ...elm015, ShNodes: elm013.ShNodes.map((n) => ({ ...n, Version: '304' })), Version: '016' };
+
+describe('layout.lite 016', () => {
+    it('parses elm on 304 nodes and round-trips it', () => {
+        const parsed = LayoutLite.parse(elm016);
+        expect(parsed.ShNodes.every((n) => n.Version === '304')).toBe(true);
+        expect(LayoutLite.parse(JSON.parse(JSON.stringify(parsed)))).toEqual(elm016);
+    });
+
+    it('requires 304 nodes, and 015 requires 303', () => {
+        expect(LayoutLite.safeParse({ ...elm015, Version: '016' }).success).toBe(false);
+        expect(LayoutLite015.safeParse({ ...elm016, Version: '015' }).success).toBe(false);
+    });
+
+    it('resolves through AnyLayoutLite as the 016 word', () => {
+        expect(AnyLayoutLite.parse(elm016).Version).toBe('016');
+    });
+
+    it('fails axiom 3 when a critical zone is not a zone', () => {
+        const result = LayoutLite.safeParse({ ...elm016, CriticalZoneList: ['attic'] });
+        expect(result.success).toBe(false);
+        if (!result.success) {
+            expect(firstIssue(result).message).toMatch(/^Axiom 3 \(CriticalZoneSubset\) failed/);
+        }
+    });
+});
+
+describe('the facts a page reads off any layout', () => {
+    it('states the legacy deployment fields for 011 and 012 only', () => {
+        expect(legacyDeployment(AnyLayoutLite.parse(beech011))?.TotalStoreTanks).toBe(beech011.TotalStoreTanks);
+        expect(legacyDeployment(AnyLayoutLite.parse(elm013))).toBeUndefined();
+        expect(legacyDeployment(AnyLayoutLite.parse(elm016))).toBeUndefined();
+    });
+
+    it('states the hardware layout word from 013 on', () => {
+        expect(hardwareLayoutTypeName(AnyLayoutLite.parse(beech011))).toBeUndefined();
+        expect(hardwareLayoutTypeName(AnyLayoutLite.parse(elm013))).toBe(elm013.HardwareLayoutTypeName);
+        expect(hardwareLayoutTypeName(AnyLayoutLite.parse(elm016))).toBe(elm013.HardwareLayoutTypeName);
+    });
+
+    it('states the residential tariff from 015 on', () => {
+        expect(layoutTariff(AnyLayoutLite.parse(elm014))).toBeUndefined();
+        expect(layoutTariff(AnyLayoutLite.parse(elm015))?.Periods.length).toBe(3);
+        expect(layoutTariff(AnyLayoutLite.parse(elm016))?.Periods.length).toBe(3);
     });
 });
 
@@ -178,8 +228,9 @@ describe('derived.channel.gt 003', () => {
     });
 });
 
-describe('spaceheat.node.gt 303', () => {
-    const relay = elm013.ShNodes.find((n) => n.Handle !== undefined && n.Handle.includes('.'))!;
+describe('spaceheat.node.gt 304', () => {
+    const relay = { ...elm013.ShNodes.find((n) => n.Handle !== undefined && n.Handle.includes('.'))!, Version: '304' };
+    const ctReader = { ...relay, Handle: undefined, ActorHierarchyName: 's.ct-reader', Name: 'ct-reader', ActorClass: 'I2cCtReader' };
 
     it('fails axiom 2 when the handle does not end with the name', () => {
         const result = SpaceheatNodeGt.safeParse({ ...relay, Handle: `${relay.Handle}.other` });
@@ -192,6 +243,15 @@ describe('spaceheat.node.gt 303', () => {
     it('keeps a field the word does not declare, as additionalProperties allows', () => {
         const parsed = SpaceheatNodeGt.parse({ ...relay, Extra: 'kept' });
         expect((parsed as Record<string, unknown>).Extra).toBe('kept');
+    });
+
+    it('names the CT reader, which 303 does not know: its enum falls to NoActor and axiom 1 refuses the hierarchy name', () => {
+        expect(SpaceheatNodeGt.parse(ctReader).ActorClass).toBe('I2cCtReader');
+        const result = SpaceheatNodeGt303.safeParse({ ...ctReader, Version: '303' });
+        expect(result.success).toBe(false);
+        if (!result.success) {
+            expect(firstIssue(result).message).toMatch(/^Axiom 1 \(ActorHierarchyConstraints\) failed/);
+        }
     });
 });
 

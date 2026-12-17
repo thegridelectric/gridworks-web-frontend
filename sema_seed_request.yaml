@@ -27,7 +27,7 @@ initial_targets:
     synced.readings.bundle: {}
   enums:
     gw1.actor.class:
-      versions: ["014"]
+      versions: ["015"]
     gw1.emission.method: {}
     gw1.seasonal.storage.mode: {}
     gw1.service.mode: {}
