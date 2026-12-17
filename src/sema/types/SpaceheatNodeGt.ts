@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ActorClass } from '../enums/ActorClass';
 import { HandleName, PositiveInt, SpaceheatName, Uuid4Str } from '../formats';
 
-/** Sema: https://schemas.electricity.works/types/spaceheat.node.gt/303 */
+/** Sema: https://schemas.electricity.works/types/spaceheat.node.gt/304 */
 export const SpaceheatNodeGt = z
     .looseObject({
         Name: SpaceheatName,
@@ -15,7 +15,7 @@ export const SpaceheatNodeGt = z
         NameplatePowerW: PositiveInt.optional(),
         ShNodeId: Uuid4Str,
         TypeName: z.literal('spaceheat.node.gt'),
-        Version: z.literal('303'),
+        Version: z.literal('304'),
     })
     .refine(checkAxiom1, {
         message: 'Axiom 1 (ActorHierarchyConstraints) failed: ActorHierarchyName does not fit ActorClass and Name',

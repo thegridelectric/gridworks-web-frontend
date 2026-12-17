@@ -7,7 +7,7 @@ import { SpaceheatNodeGt } from './SpaceheatNodeGt';
 import { ResidentialTouTariff } from './ResidentialTouTariff';
 import { LAYOUT_AXIOMS } from './layoutLiteAxioms';
 
-/** Sema: https://schemas.electricity.works/types/layout.lite/015 */
+/** Sema: https://schemas.electricity.works/types/layout.lite/016 */
 export const LayoutLite = LAYOUT_AXIOMS.reduce(
     (schema, [check, message, path]) => schema.refine(check, { message, path: [path] }),
     z.strictObject({
@@ -23,7 +23,7 @@ export const LayoutLite = LAYOUT_AXIOMS.reduce(
         StateMachines: z.array(StateMachine),
         Tariff: ResidentialTouTariff,
         TypeName: z.literal('layout.lite'),
-        Version: z.literal('015'),
+        Version: z.literal('016'),
     }),
 );
 export type LayoutLite = z.infer<typeof LayoutLite>;

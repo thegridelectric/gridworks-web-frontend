@@ -3,7 +3,7 @@ import { LeftRightDot, UtcMilliseconds, Uuid4Str } from '../../formats';
 import { DataChannelGt } from '../../types/DataChannelGt';
 import { DerivedChannelGt } from '../../types/DerivedChannelGt';
 import { StateMachine } from '../../types/StateMachine';
-import { SpaceheatNodeGt } from '../../types/SpaceheatNodeGt';
+import { SpaceheatNodeGt303 } from './SpaceheatNodeGt303';
 import { LAYOUT_AXIOMS } from '../../types/layoutLiteAxioms';
 
 /** Sema: https://schemas.electricity.works/types/layout.lite/013 */
@@ -16,7 +16,7 @@ export const LayoutLite013 = LAYOUT_AXIOMS.reduce(
         HardwareLayoutTypeName: LeftRightDot,
         ZoneList: z.array(z.string()),
         CriticalZoneList: z.array(z.string()),
-        ShNodes: z.array(SpaceheatNodeGt),
+        ShNodes: z.array(SpaceheatNodeGt303),
         DataChannels: z.array(DataChannelGt),
         DerivedChannels: z.array(DerivedChannelGt),
         StateMachines: z.array(StateMachine),

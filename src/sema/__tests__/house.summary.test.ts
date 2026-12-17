@@ -7,6 +7,7 @@ import { HouseSummary000 } from '../types/old_versions/HouseSummary000';
 import { HouseSummary001 } from '../types/old_versions/HouseSummary001';
 import { HouseSummary002 } from '../types/old_versions/HouseSummary002';
 import { HouseSummary003 } from '../types/old_versions/HouseSummary003';
+import { HouseSummary004 } from '../types/old_versions/HouseSummary004';
 
 /** The registry's gw.house.operating.status examples. */
 const spruceStatus = {
@@ -34,16 +35,16 @@ const beechStandby = {
     LtnDispatching: false,
 };
 
-/** The registry's first gw.house.summary 004 example. */
+/** The registry's first gw.house.summary 005 example. */
 const minimalSummary = {
     Role: 'Viewer',
     TaGNodeId: '5d3e8f14-7a2b-4c6e-9f10-2b8d4e6a1c3f',
     GNodeAlias: 'hw1.isone.me.versant.keene.beech',
     SendTimeMs: 1792014000000,
     TypeName: 'gw.house.summary',
-    Version: '004',
+    Version: '005',
 };
-/** The registry's second 004 example: a scada on main's head. */
+/** The registry's second 005 example: a scada on main's head. */
 const beechWithCommit = {
     ...minimalSummary,
     Role: 'Admin',
@@ -51,6 +52,7 @@ const beechWithCommit = {
     ScadaCommit: 'e55faa2d3b1c4f6a8d9e0f1a2b3c4d5e6f7a8b9c',
     ScadaCommitStanding: 'OnMainHead',
 };
+const beechWithCommit004 = { ...beechWithCommit, Version: '004' };
 const beechWithCommit003 = { ...beechWithCommit, Version: '003' };
 const beechWithCommit002 = { ...beechWithCommit, Version: '002' };
 const minimalSummary001 = { ...minimalSummary, Version: '001' };
@@ -88,7 +90,7 @@ describe('gw.house.operating.status 000', () => {
     });
 });
 
-describe('gw.house.summary 004', () => {
+describe('gw.house.summary 005', () => {
     it('parses both registry examples', () => {
         expect(HouseSummary.parse(minimalSummary)).toEqual(minimalSummary);
         expect(HouseSummary.parse(beechWithCommit)).toEqual(beechWithCommit);
@@ -137,7 +139,7 @@ describe('gw.house.summary 004', () => {
     });
 
     it('takes a commit with no standing', () => {
-        expect(HouseSummary.parse({ ...beechWithCommit001, Version: '004' }).ScadaCommitStanding).toBeUndefined();
+        expect(HouseSummary.parse({ ...beechWithCommit001, Version: '005' }).ScadaCommitStanding).toBeUndefined();
     });
 
     it('decodes a standing a later enum version appended to Unknown', () => {
@@ -146,16 +148,18 @@ describe('gw.house.summary 004', () => {
 });
 
 describe('any gw.house.summary', () => {
-    it('reads 000 to 003 through their own words and 004 as the whole word', () => {
+    it('reads 000 to 004 through their own words and 005 as the whole word', () => {
         expect(HouseSummary000.parse(minimalSummary000)).toEqual(minimalSummary000);
         expect(HouseSummary001.parse(beechWithCommit001)).toEqual(beechWithCommit001);
         expect(HouseSummary002.parse(beechWithCommit002)).toEqual(beechWithCommit002);
         expect(HouseSummary003.parse(beechWithCommit003)).toEqual(beechWithCommit003);
+        expect(HouseSummary004.parse(beechWithCommit004)).toEqual(beechWithCommit004);
         expect(AnyHouseSummary.parse(minimalSummary000).Version).toBe('000');
         expect(AnyHouseSummary.parse(minimalSummary001).Version).toBe('001');
         expect(AnyHouseSummary.parse(beechWithCommit002).Version).toBe('002');
         expect(AnyHouseSummary.parse(beechWithCommit003).Version).toBe('003');
-        expect(AnyHouseSummary.parse(beechWithCommit).Version).toBe('004');
+        expect(AnyHouseSummary.parse(beechWithCommit004).Version).toBe('004');
+        expect(AnyHouseSummary.parse(beechWithCommit).Version).toBe('005');
     });
 
     it('states the scada commit only where the word has one', () => {
@@ -167,6 +171,7 @@ describe('any gw.house.summary', () => {
 
     it('states the standing only from 002 on', () => {
         expect(scadaCommitStanding(AnyHouseSummary.parse(beechWithCommit))).toBe('OnMainHead');
+        expect(scadaCommitStanding(AnyHouseSummary.parse(beechWithCommit004))).toBe('OnMainHead');
         expect(scadaCommitStanding(AnyHouseSummary.parse(beechWithCommit003))).toBe('OnMainHead');
         expect(scadaCommitStanding(AnyHouseSummary.parse(beechWithCommit002))).toBe('OnMainHead');
         expect(scadaCommitStanding(AnyHouseSummary.parse(beechWithCommit001))).toBeUndefined();
