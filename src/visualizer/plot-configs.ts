@@ -153,6 +153,16 @@ const SECONDARY_PLOT_CONFIG: PlotConfig = {
     }],
 };
 
+/** The RSWT the actor running the house judges the buffer against: the
+ *  highest of its heating forecast's next three hours. No readings in admin. */
+const EST_RSWT_TRACE: PlotTraceConfig = {
+    dataSeriesName: 'est-rswt',
+    color: '#2ca02c',
+    lineShape: 'hv',
+    lineDash: 'dash',
+    legendText: 'Estimated RSWT',
+};
+
 const DISTRIBUTION_PLOT_CONFIG: PlotConfig = {
     title: 'Distribution',
     yAxis1: {
@@ -173,7 +183,7 @@ const DISTRIBUTION_PLOT_CONFIG: PlotConfig = {
         dataSeriesName: 'dist-rwt',
         color: '#1f77b4',
         legendText: 'Distribution RWT'
-    }, {
+    }, EST_RSWT_TRACE, {
         dataSeriesName: 'dist-flow',
         color: 'purple',
         opacity: 0.4,
@@ -283,7 +293,7 @@ const BUFFER_CONFIG: PlotConfig = {
         color: '#1f77b4',
         lineShape: 'hv',
         legendText: 'Cold pipe'
-    }]
+    }, EST_RSWT_TRACE]
 }
 
 const STORAGE_CONFIG: PlotConfig = {
@@ -338,7 +348,7 @@ const STORAGE_CONFIG: PlotConfig = {
         color: '#1f77b4',
         lineShape: 'hv',
         legendText: 'Cold pipe'
-    }, {
+    }, EST_RSWT_TRACE, {
         dataSeriesName: 'store-pump-pwr',
         color: 'pink',
         lineShape: 'hv',
@@ -356,14 +366,14 @@ const STORAGE_CONFIG: PlotConfig = {
         yAxis2: true,
     }, {
         dataSeriesName: 'usable-energy',
-        color: '#2ca02c',
+        color: 'theme-line-muted',
         opacity: 0.4,
         legendText: 'Usable',
         yAxis2: true,
         toggledOff: true,
     }, {
         dataSeriesName: 'required-energy',
-        color: '#2ca02c',
+        color: 'theme-line-muted',
         opacity: 0.4,
         lineDash: 'dash',
         legendText: 'Required',
