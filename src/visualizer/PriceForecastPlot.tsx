@@ -62,7 +62,6 @@ export default function PriceForecastPlot(props: PriceForecastPlotParams) {
     }, [installationGNode, startDate, endDate, summary])
 
     let content: React.ReactNode;
-    let note: React.ReactNode = null;
     if (priceData && realTime && priceData.HourStartS.length === 0 && realTime.HourStartS.length === 0) {
         content = <div className="alert alert-secondary mt-3 mb-0" role="status">No price forecast in this window</div>
     } else if (priceData && realTime) {
@@ -96,12 +95,6 @@ export default function PriceForecastPlot(props: PriceForecastPlotParams) {
             plotlyLayout.shapes = onPeakShapes(tariff, startDate, endDate);
         }
         content = <Plot data={plotlyData} layout={plotlyLayout} {...props.plotParams} />
-        note = tariff === null ? null : <p className="text-muted small mb-3 px-3" style={{ marginTop: "-1.5rem" }}>
-            * Every hour is drawn less its delivery premium under the tariff, its period's delivery
-            charge over the off-peak one for the season, so every hour reads as if it paid the
-            off-peak delivery charge. The bands are the tariff's on-peak hours.
-        </p>;
-
     } else if (isLoading) {
         content = <div className="loader" aria-label="Loading price data" />;
     } else if (plotError) {
@@ -109,10 +102,7 @@ export default function PriceForecastPlot(props: PriceForecastPlotParams) {
     }
 
     if (content) {
-        return <>
-            <PlotlyWrapper>{content}</PlotlyWrapper>
-            {note}
-        </>
+        return <PlotlyWrapper>{content}</PlotlyWrapper>
     }
 }
 
