@@ -155,12 +155,12 @@ const SECONDARY_PLOT_CONFIG: PlotConfig = {
 
 /** The RSWT the actor running the house judges the buffer against: the
  *  highest of its heating forecast's next three hours. No readings in admin. */
-const EST_RSWT_TRACE: PlotTraceConfig = {
-    dataSeriesName: 'est-rswt',
+const NEAR_TERM_RSWT_TRACE: PlotTraceConfig = {
+    dataSeriesName: 'near-term-rswt',
     color: '#2ca02c',
     lineShape: 'hv',
     lineDash: 'dash',
-    legendText: 'Estimated RSWT',
+    legendText: 'Near-term RSWT',
 };
 
 const DISTRIBUTION_PLOT_CONFIG: PlotConfig = {
@@ -183,7 +183,7 @@ const DISTRIBUTION_PLOT_CONFIG: PlotConfig = {
         dataSeriesName: 'dist-rwt',
         color: '#1f77b4',
         legendText: 'Distribution RWT'
-    }, EST_RSWT_TRACE, {
+    }, NEAR_TERM_RSWT_TRACE, {
         dataSeriesName: 'dist-flow',
         color: 'purple',
         opacity: 0.4,
@@ -293,7 +293,7 @@ const BUFFER_CONFIG: PlotConfig = {
         color: '#1f77b4',
         lineShape: 'hv',
         legendText: 'Cold pipe'
-    }, EST_RSWT_TRACE]
+    }, NEAR_TERM_RSWT_TRACE]
 }
 
 const STORAGE_CONFIG: PlotConfig = {
@@ -348,7 +348,7 @@ const STORAGE_CONFIG: PlotConfig = {
         color: '#1f77b4',
         lineShape: 'hv',
         legendText: 'Cold pipe'
-    }, EST_RSWT_TRACE, {
+    }, NEAR_TERM_RSWT_TRACE, {
         dataSeriesName: 'store-pump-pwr',
         color: 'pink',
         lineShape: 'hv',

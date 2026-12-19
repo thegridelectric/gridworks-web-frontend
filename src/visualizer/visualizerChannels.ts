@@ -36,7 +36,7 @@ export const CHANNEL_OPTION_GROUPS: VisualizerChannelGroup[] = [
         channels: [
             { id: 'dist-swt', label: 'Source water temperature' },
             { id: 'dist-rwt', label: 'Return water temperature' },
-            { id: 'est-rswt', label: 'Estimated RSWT (also in Buffer and Storage)' },
+            { id: 'near-term-rswt', label: 'Near-term RSWT (also in Buffer and Storage)' },
             { id: 'dist-flow', label: 'Distribution pump flow rate' },
             { id: 'dist-pump-pwr', label: 'Distribution pump power' },
         ],
