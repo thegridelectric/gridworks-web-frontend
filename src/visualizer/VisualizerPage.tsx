@@ -1,12 +1,13 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import './VisualizerPage.css';
 import SingleInstallationPicker from "../_shared/SingleInstallationPicker";
-import SessionContext, { canViewDataFromDate, installationRoleForGNode } from "../_util/SessionContext";
+import SessionContext, { installationRoleForGNode, isOwner, OWNER_LOOKBACK_HOURS, ownerEarliest, visualizerRestriction } from "../_util/SessionContext";
 import {
     NEW_YORK_TIME_ZONE,
     formatDate,
     formatTime,
     getDefaultDate,
+    toNewYorkWallDate,
     wallDateTimeToUtc,
 } from "../_util/newYorkTime";
 import { getIsDarkMode } from "../_util/theme";
@@ -62,7 +63,15 @@ function nextFloPenMode(mode: FloPenMode): FloPenMode {
 
 export default function VisualizerPage() {
 
-    const [startDateTime, setStartDateTime] = useState(getDefaultDate(true));
+    const { installationGNode, pathRoot } = useRouteInfo();
+    const session = useContext(SessionContext);
+    const ownsHouse = isOwner(session, installationGNode);
+
+    function defaultStart(): Date {
+        return ownsHouse ? toNewYorkWallDate(ownerEarliest()) : getDefaultDate(true);
+    }
+
+    const [startDateTime, setStartDateTime] = useState(() => defaultStart());
     const [endDateTime, setEndDateTime] = useState(getDefaultDate(false));
     const [plottedParams, setPlottedParams] = useState<VisualizerParams | null>(null)
     const [readingsBundleData, setReadingsBundleData] = useState<SyncedReadingsBundle | null>(null);
@@ -116,8 +125,6 @@ export default function VisualizerPage() {
     const floQueryGeneration = useRef(0);
     // A plot the viewer dragged into a zoom; a ref, so a drag renders nothing.
     const isZoomedRef = useRef(false);
-    const { installationGNode, pathRoot } = useRouteInfo();
-    const session = useContext(SessionContext);
     const summary = installationRoleForGNode(session?.installations, installationGNode);
     useVisualizerAutoRefresh({
         autoRefresh,
@@ -134,6 +141,14 @@ export default function VisualizerPage() {
         setReadingsBundleData(null);
         setPlotError(null);
     }, [installationGNode]);
+
+    // The default start is the evening before, which an owner may not see.
+    useEffect(() => {
+        if (ownsHouse) {
+            setDateWindow(toNewYorkWallDate(ownerEarliest()), getDefaultDate(false));
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [ownsHouse]);
 
     // The house's tariff: its on-peak hours band the FLO plot, its
     // delivery premium comes off the FLO plot's price and its zone is
@@ -277,16 +292,25 @@ export default function VisualizerPage() {
             return;
         }
 
-        const startDate = wallDateTimeToUtc(startDt);
+        let startDate = wallDateTimeToUtc(startDt);
         const endDate = wallDateTimeToUtc(endDt);
 
         if (startDate == null || endDate == null) {
             return;
         }
 
-        if (!canViewDataFromDate(session, [installationGNode], endDate)) {
-            window.alert('Access restricted: the end date must be more than 10 days in the past. Please choose an earlier end date and try again.');
+        const restriction = visualizerRestriction(session, installationGNode, endDate);
+        if (restriction !== null) {
+            window.alert(restriction);
             return;
+        }
+
+        // An earlier start moves up to what an owner may see, so a page left
+        // open keeps plotting the last hours.
+        const earliest = ownerEarliest();
+        if (ownsHouse && startDate < earliest) {
+            startDate = earliest;
+            setDateWindow(toNewYorkWallDate(earliest), endDt);
         }
 
         const selectedChannels = [...channels]
@@ -340,7 +364,7 @@ export default function VisualizerPage() {
         if (isLoading || isFloLoading) {
             return;
         }
-        const start = getDefaultDate(true);
+        const start = defaultStart();
         const end = getDefaultDate(false);
         setDateWindow(start, end);
         await runPlotQuery(start, end);
@@ -351,7 +375,7 @@ export default function VisualizerPage() {
         floQueryGeneration.current += 1;
         clearVisualizerContent();
         resetControls();
-        setDateWindow(getDefaultDate(true), getDefaultDate(false));
+        setDateWindow(defaultStart(), getDefaultDate(false));
     }
 
     function onStartDateChange(evt: React.ChangeEvent<HTMLInputElement>) {
@@ -442,8 +466,9 @@ export default function VisualizerPage() {
         }
 
         const endDate = wallDateTimeToUtc(endDt);
-        if (!canViewDataFromDate(session, [installationGNode], endDate)) {
-            window.alert('Access restricted: the end date must be more than 10 days in the past. Please choose an earlier end date and try again.');
+        const restriction = visualizerRestriction(session, installationGNode, endDate);
+        if (restriction !== null) {
+            window.alert(restriction);
             return;
         }
 
@@ -736,7 +761,7 @@ export default function VisualizerPage() {
 
                 <fieldset className="d-flex gap-2 align-items-center" disabled={isLoading || isFloLoading} style={{ opacity: (isLoading || isFloLoading) ? 0.5 : 1 }}>
                     <button className="btn btn-sm btn-outline-secondary" type="button" onClick={onPlotClick}>Plot</button>
-                    <button className="btn btn-sm btn-outline-secondary" type="button" onClick={onNowClick}>8pm-Now</button>
+                    <button className="btn btn-sm btn-outline-secondary" type="button" onClick={onNowClick}>{ownsHouse ? `Last ${OWNER_LOOKBACK_HOURS} hours` : '8pm-Now'}</button>
                     <button className="btn btn-sm btn-outline-secondary" type="button" id="flo-btn" onClick={onFloClick} aria-busy={isFloLoading}>FLO</button>
                     <button className="btn btn-sm btn-outline-secondary" type="button" onClick={() => setIsShowingOptions(!isShowingOptions)}>Options</button>
                 </fieldset>

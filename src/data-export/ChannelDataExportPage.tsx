@@ -1,6 +1,6 @@
 import { useContext, useState, type CSSProperties } from 'react';
 
-import SessionContext, { canViewDataFromDate } from '../_util/SessionContext';
+import SessionContext, { canViewDataFromDate, isOwner } from '../_util/SessionContext';
 import {
   formatDate,
   formatTime,
@@ -80,6 +80,11 @@ export default function ChannelDataExportPage() {
 
     if (startDate == null || endDate == null) {
         return;
+    }
+
+    if (isOwner(session, installationGNode)) {
+      setError('Access restricted: your access to this house does not include data export.');
+      return;
     }
 
     if (!canViewDataFromDate(session, [installationGNode], startDate)) {

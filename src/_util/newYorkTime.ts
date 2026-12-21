@@ -27,6 +27,12 @@ export function getNowInNewYork(): Date {
     return new Date(new Date().toLocaleString('en-US', { timeZone: NEW_YORK_TIME_ZONE }));
 }
 
+/** `time` as a wall-clock date in New York, the zone the date pickers read in. */
+export function toNewYorkWallDate(time: DateTime): Date {
+    const ny = time.setZone(NEW_YORK_TIME_ZONE);
+    return new Date(ny.year, ny.month - 1, ny.day, ny.hour, ny.minute, 0, 0);
+}
+
 export function getDefaultDate(start: boolean): Date {
     const nyDate = getNowInNewYork();
     if (start) {
