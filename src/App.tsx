@@ -1,7 +1,7 @@
 import { Navigate, useLocation } from "react-router";
 import { Spinner } from "react-bootstrap";
 
-import SessionContext, { canViewRealTimePage, parseHouseSummaries, type Session } from "./_util/SessionContext";
+import SessionContext, { canViewRealTimePage, isOwnerOnly, parseHouseSummaries, type Session } from "./_util/SessionContext";
 import HeaderLayout from "./_layout/HeaderLayout";
 import { getAuthToken, parseAuthToken } from "./auth/auth";
 import { useEffect, useState } from "react";
@@ -84,7 +84,7 @@ export default function App({ children }: React.PropsWithChildren) {
                 location.pathname.startsWith('/installations/') ||
                 (location.pathname.startsWith('/real-time/') && canViewRealTimePage(session)) ||
                 location.pathname.startsWith('/visualizer/') ||
-                location.pathname.startsWith('/data-export-channel/');
+                (location.pathname.startsWith('/data-export-channel/') && !isOwnerOnly(session));
             if (!isAllowedPath) {
                 return <Navigate to="/installations/" replace />;
             }

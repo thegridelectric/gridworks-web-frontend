@@ -2,7 +2,7 @@ import { BarChart, List, Table, Settings, Sun, Clock, Info, Bell } from 'feather
 import { NavLink as ReactRouterNavLink } from 'react-router';
 import Nav from 'react-bootstrap/Nav';
 import { useContext } from 'react';
-import SessionContext, { canViewRealTimePage, installationRoleForGNode } from '../_util/SessionContext';
+import SessionContext, { canViewRealTimePage, installationRoleForGNode, isOwnerOnly } from '../_util/SessionContext';
 import { useRouteInfo } from '../_util/useRouteInfo';
 
 
@@ -33,6 +33,7 @@ export default function SidebarNav() {
     const installationUrlSuffix = installationGNode ? `${installationGNode}/` : '';
     const showAdminNav = session.isSystemAdmin;
     const showRealTimeNav = canViewRealTimePage(session);
+    const ownerOnly = isOwnerOnly(session);
 
     function onSidebarClick(event: React.MouseEvent<HTMLElement>) {
         if (!window.matchMedia('(max-width: 767.98px)').matches) {
@@ -83,9 +84,11 @@ export default function SidebarNav() {
                 <li className="nav-item">
                     <Nav.Link as={ReactRouterNavLink} to={`/visualizer/${installationUrlSuffix}`}><BarChart />Visualizer</Nav.Link>
                 </li>
-                <li className="nav-item">
-                    <Nav.Link as={ReactRouterNavLink} to={`/data-export-channel/${installationUrlSuffix}`}><Table />Channel data export</Nav.Link>
-                </li>
+                {!ownerOnly && (
+                    <li className="nav-item">
+                        <Nav.Link as={ReactRouterNavLink} to={`/data-export-channel/${installationUrlSuffix}`}><Table />Channel data export</Nav.Link>
+                    </li>
+                )}
                 {showAdminNav && (
                     <li className="nav-item">
                         <Nav.Link as={ReactRouterNavLink} to={`/data-export-hourly/${installationUrlSuffix}`}><Table />Hourly data export</Nav.Link>
